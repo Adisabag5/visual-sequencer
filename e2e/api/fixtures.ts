@@ -76,6 +76,20 @@ export async function signIn(page: Page, email: string, password = PASSWORD): Pr
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
+/**
+ * Sign out through the session button and wait until it is done.
+ *
+ * The wait is the point. Sign-out is a server call that clears the refresh
+ * cookie; navigating before it answers cancels it, the cookie survives, and the
+ * next page load quietly signs the person back in — so a following
+ * `page.goto('/auth')` is bounced to `/` and the test times out looking for the
+ * sign-in form. Waiting for the button to read "Sign in" means the call finished.
+ */
+export async function signOut(page: Page): Promise<void> {
+  await sessionButton(page).click();
+  await expect(sessionButton(page)).toHaveText(/sign in/i);
+}
+
 export function sessionButton(page: Page): Locator {
   return page.locator('.session-btn');
 }

@@ -8,7 +8,7 @@ import {
   openLibrary,
   orb,
   save,
-  sessionButton,
+  signOut,
   signUp,
   test,
 } from './fixtures';
@@ -69,9 +69,7 @@ test.describe('saving a beat', () => {
     await orb(page, 2, 3).click();
     await save(page, 'Not Yours Now');
 
-    await sessionButton(page).click();
-
-    await expect(sessionButton(page)).toHaveText(/sign in/i);
+    await signOut(page);
     await expect(header(page)).not.toContainText('Not Yours Now');
   });
 });

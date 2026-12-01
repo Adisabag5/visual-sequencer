@@ -5,6 +5,7 @@ import {
   header,
   sessionButton,
   signIn,
+  signOut,
   signUp,
   test,
 } from './fixtures';
@@ -34,8 +35,7 @@ test.describe('signing in and out', () => {
 
   test('signing out ends it, and a reload does not bring it back', async ({ page }) => {
     await signUp(page);
-    await sessionButton(page).click();
-    await expect(sessionButton(page)).toHaveText(/sign in/i);
+    await signOut(page);
 
     await page.reload();
 
@@ -44,8 +44,7 @@ test.describe('signing in and out', () => {
 
   test('signing back in works', async ({ page }) => {
     const email = await signUp(page);
-    await sessionButton(page).click();
-    await expect(sessionButton(page)).toHaveText(/sign in/i);
+    await signOut(page);
 
     await signIn(page, email);
 
@@ -54,7 +53,7 @@ test.describe('signing in and out', () => {
 
   test('a wrong password is refused, and says nothing specific', async ({ page }) => {
     const email = await signUp(page);
-    await sessionButton(page).click();
+    await signOut(page);
 
     await signIn(page, email, 'not-the-password');
 
@@ -73,7 +72,7 @@ test.describe('signing in and out', () => {
 
   test('a duplicate signup is reported as such', async ({ page }) => {
     const email = await signUp(page);
-    await sessionButton(page).click();
+    await signOut(page);
 
     await page.goto('/auth');
     await page.getByRole('button', { name: 'Create one' }).click();
