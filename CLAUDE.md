@@ -13,11 +13,11 @@ voices. Two pages: **Home** (the mixer) and **Beats** (saved beats, with preview
 The sequencer itself still works offline and auto-saves to the browser. Designed to wrap
 to mobile later (PWA → Capacitor). Full spec in `claude-docs/01-overview.md`.
 
-**Redesign in progress (decided 2026-12-01).** The product is now named **Beat It** and
-is moving to the mixer design in `claude-docs/07-beat-it-design-handoff.md`: the Kit panel,
-Library panel and visualizer are being removed. Until each build task lands, the code still
-shows the Pastel design from `06-design-handoff.md` and still uses `pulse` as the project
-and package name — renaming the code is its own task.
+**Redesign built (decided 2026-12-01, built 2026-12-02).** The product is named **Beat It**
+and the UI follows the mixer design in `claude-docs/07-beat-it-design-handoff.md`: the Kit
+panel, Library panel and visualizer are gone. Still open: the code keeps `pulse` as the
+project/package name and storage key (renaming the code is its own task), and Space Grotesk
+is not self-hosted yet (the UI font falls back to the system font until it is).
 
 **Accounts (added 2026-08-22).** The app has a backend: `sequencer-server` (checked out
 locally at `~/DEV/nest-server`), a NestJS +
@@ -126,7 +126,7 @@ locally; the server is what lets a person keep named beats across devices.
   toggle steps → play → inspect → clear → reload restores — with no server and no
   database, so it stays fast. `pnpm e2e:api` drives the browser against a real server and
   a throwaway MySQL: signing up and out, the session surviving a reload, saving, the beat
-  re-attaching after a reload, and the whole Library. `pnpm e2e` runs both.
+  re-attaching after a reload, and the whole Beats page (list, preview, load, rename, delete). `pnpm e2e` runs both.
   Each API test presents its own `X-Forwarded-For`, because sign-in is rate limited to
   10/min per IP and a shared one makes the eleventh test fail at signup — which reads like
   an auth bug rather than a budget. The server trusts the header because the run sets
