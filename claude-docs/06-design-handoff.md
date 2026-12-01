@@ -1,5 +1,10 @@
-# Pulse — Design Handoff (Visual Source of Record)
+# Pulse — Design Handoff (Pastel v2)
 
+> **Superseded for visuals on 2026-12-01** by `07-beat-it-design-handoff.md` (the Beat It
+> mixer design). Until the redesign build tasks land, this doc still describes what the
+> code shows. The **synth voice math**, the voice library and the preset kits below stay
+> valid — 07 changes how things look, not how they sound.
+>
 > Document 6 of the planning set.
 > Status: **Received — high-fidelity, "Pastel v2" (Kit system).** Last updated 2026-07-06.
 > Source: Claude Design handoff bundle **v2** (`design_handoff_step_sequencer 3/`), received

@@ -1,8 +1,9 @@
-# Pulse — Domain Glossary
+# Beat It — Domain Glossary
 
 > Document 2 of 7. The single source of truth for naming.
-> Status: **Locked** (skim and veto any term you dislike). Last updated 2026-08-22
-> (added the account terms: account, session, sign in/up, profile, beat, collection).
+> Status: **Locked** (skim and veto any term you dislike). Last updated 2026-12-01
+> (Beat It redesign: added the mixer terms, retired the Kit panel, Library and
+> Visualizer terms — see `07-beat-it-design-handoff.md`).
 
 **How to use this:** every term below has one agreed name. Use it consistently in
 code (class names, variables, files), UI labels, and all other docs. The
@@ -15,9 +16,9 @@ first, then write the code.
 | Term | Definition | Avoid calling it |
 | --- | --- | --- |
 | **Step** | One of the 16 positions in a track. Holds an on/off state and a pitch value. | cell, slot, square (and **beat** — see Accounts below, where Beat means a saved pattern) |
-| **Track** | One instrument row. Points at a **voice** (`voiceId`); its name and colors derive from that voice's category. Owns volume, mute, solo. | channel, lane, row (in code), instrument |
+| **Track** | One instrument row. Points at a **voice** (`voiceId`); its name derives from that voice. Its lit steps use its **track shade**. Owns volume, mute, solo. | channel, lane, row (in code), instrument |
 | **Pattern** | The full 8×16 grid plus all track/step settings. The unit that auto-saves. | song, sequence, grid (as data), project |
-| **Grid** | The visual 8×16 layout of step orbs. UI term only — the data is the *pattern*. | board, matrix, table |
+| **Grid** | The visual 8×16 layout of step pads. UI term only — the data is the *pattern*. | board, matrix, table |
 | **Pitch** | A per-step tuning offset (semitones or playback-rate). Default = none. | tune (in code), detune, note |
 
 ## Kit system (v2)
@@ -25,14 +26,27 @@ first, then write the code.
 | Term | Definition | Avoid calling it |
 | --- | --- | --- |
 | **Voice** | A named synthesized sound in the voice library (e.g. Kick, Marimba). Identified by a `voiceId`; belongs to exactly one category. | sound, sample, instrument, patch |
-| **Voice library** | The catalog of all ~30 voices, grouped by category. Shared by preset kits and the Custom voice picker. | soundbank, palette |
-| **Category** | One of six voice groups (`low`, `tonal`, `snare`, `hat`, `perc`, `fx`). Decides a track's `main`/`light` colors. | family, group, type |
+| **Voice library** | The catalog of all ~30 voices, grouped by category. Shared by preset kits and the voice picker. | soundbank, palette |
+| **Category** | One of six voice groups (`low`, `tonal`, `snare`, `hat`, `perc`, `fx`). Shown as a label under the track name and used to group the voice picker. No longer decides colors (since 2026-12-01). | family, group, type |
 | **Kit** | A named preset snapshot: 8 **slots** (voice + pattern + volume). Loading one replaces all tracks and clears mutes/solos. | bank, set, soundpack |
 | **Slot** | One kit entry for a track: a voice, a 16-step pattern, and a volume. | row config, entry |
-| **Active kit** | The id of the loaded preset kit, or `null` once the user edits — then the header reads **"Custom kit"**. | current kit, selected kit |
-| **Kit panel** | The slide-out left panel with the **Presets** and **Custom** views. | sidebar, drawer, menu |
-| **Kit card** | One preset kit rendered in the Presets view (name, description, voice chips, LOADED/LOAD state). | preset card, tile |
-| **Voice picker** | The Custom view's per-track control for swapping a track's voice. | dropdown (in code), select (as a name) |
+| **Active kit** | The id of the loaded preset kit, or `null` once the user edits — then the presets row reads **"Custom kit"**. | current kit, selected kit |
+| **Voice picker** | In customize mode, the per-track dropdown for swapping a track's voice. Lists the whole voice library, grouped by category. | dropdown (in code), select (as a name) |
+
+## Mixer (Beat It redesign)
+
+Added 2026-12-01 with the hardware-mixer redesign (`07-beat-it-design-handoff.md`).
+
+| Term | Definition | Avoid calling it |
+| --- | --- | --- |
+| **Mixer** | The whole instrument unit on the Home page: control panel, presets row and the tracks. | console, board, deck, instrument card |
+| **Control panel** | The strip of hardware controls at the top of the mixer, in sections: Transport, Tempo, Step, Beat and FX. Replaces the transport bar. | toolbar, transport bar, header |
+| **Presets row** | The row of preset-kit buttons, plus the Customize toggle. Replaces the Kit panel's Presets view. | kit bar, preset bar, kit picker |
+| **Customize mode** | The mode where each track's name becomes a voice picker. Replaces the Kit panel's Custom view. | edit mode, custom view, kit editor |
+| **Knob** | The rotary control used for tempo, step pitch and track volume. One shared component. | dial, rotary, slider |
+| **Step pad** | How a step is drawn on the grid: a pad that lights up like a bulb when the step is on. Replaces the step orb. | button (as a name), cell, light, orb |
+| **Track shade** | The orange a track's lit step pads use, fixed by the track's position (track 1 deepest red-orange → track 8 golden amber). | track color, hue (alone), category color |
+| **Underglow** | The pink light under the mixer and the Beats list. Visual only. | glow (alone), shadow, halo, backlight |
 
 ## Accounts & library (v3)
 
@@ -46,11 +60,13 @@ account side; the server (`sequencer-server`) uses the same names for its entiti
 | **Session** | A signed-in browser. Survives reload via the refresh cookie; ends at sign-out. | login, token (alone), auth |
 | **Sign in** / **Sign up** / **Sign out** | Entering an existing account / creating one / ending the session. | log in, register, join, logout |
 | **Access token** | The short-lived (15 min) bearer token sent with API calls. Held in memory only. | JWT (in UI), auth token, key |
+| **User menu** | The menu behind the user button at the right of the header: Sign in when signed out; display name, Your beats and Sign out when signed in. Replaces the session button. | account menu, profile menu, avatar menu |
 | **Beat** | A **pattern** saved under a title and owned by an account. The pattern is the data; the beat is the saved, named thing. | song, project, track (a track is one instrument row) |
 | **Collection** | A named group of a user's beats. A beat belongs to at most one. | folder, playlist, album, set |
 | **Current beat** | The beat this session is editing: the one a later Save updates instead of creating a new row. Unset until the first save, and cleared by Clear or loading a kit. | active beat, open beat, draft |
-| **Library** | The panel listing an account's saved beats. The Kit panel's counterpart on the right. | beats panel, my beats, gallery, browser |
-| **Load** (a beat) | Replace the grid with a saved beat's pattern, making it the current beat. The same verb the Kit panel already uses for kits. | open, restore, import, select |
+| **Beats page** | The `/beats` page listing an account's saved beats. Replaces the Library panel. | library, my beats, gallery, browser, beats panel |
+| **Load** (a beat) | Replace the grid with a saved beat's pattern, making it the current beat, and go to the Home page. | open, restore, import, select |
+| **Preview** (a beat) | Play a saved beat on the Beats page without loading it. Does not touch the grid or the current beat. | play (alone, in code), audition, listen |
 | **Unsaved changes** | The grid differs from the current beat as last saved. Loading another beat over them would lose them. | dirty, modified, pending |
 
 **Two senses of "beat".** Timing code uses *beat* in the musical sense — `BPM` is beats
@@ -69,18 +85,19 @@ The first Save creates a beat and the app remembers it; every later Save updates
 same one. Clear and loading a kit both mean "I am starting something else", so they
 forget it and the next Save creates a fresh beat. Added 2026-09-23.
 
-**One verb for one gesture.** The Kit panel says LOAD for kits, so the Library says **Load**
-for beats rather than Open — two words for "put this on the grid" is exactly the kind of
-drift this file exists to prevent. Added 2026-09-24.
+**One verb for one gesture.** "Put this beat on the grid" is **Load**, never Open — two
+words for one gesture is exactly the kind of drift this file exists to prevent. Added
+2026-09-24. **Preview** is a different gesture (hear it, grid untouched), so it gets its
+own word. Added 2026-12-01.
 
 ## Playback & timing
 
 | Term | Definition | Avoid calling it |
 | --- | --- | --- |
-| **Transport** | Global controls: play, stop, clear, and BPM. | controls, toolbar, header |
+| **Transport** | Global playback controls: play, stop, clear, and BPM. Lives in the control panel's Transport and Tempo sections. | controls, toolbar, header |
 | **BPM** | Tempo in beats per minute. Default 118. | tempo (in code), speed, rate |
 | **Playhead** | The position currently sounding as playback advances across steps. | cursor, marker, position (alone) |
-| **Tick / Step trigger** | The event "step *n* of track *t* fired." Drives both audio and visuals. | hit, pulse, fire (as a noun), event |
+| **Tick / Step trigger** | The event "step *n* of track *t* fired." Drives the audio and the playhead. | hit, pulse, fire (as a noun), event |
 | **Scheduler** | The lookahead clock that queues step triggers ahead of time for tight timing. | timer, loop, clock (alone) |
 | **Voice instance** | A single playing instance of a voice. Fast retriggers create multiple instances. (Distinct from **voice**, the library sound itself.) | sound, instance (alone), node (alone) |
 
@@ -89,24 +106,15 @@ drift this file exists to prevent. Added 2026-09-24.
 | Term | Definition | Avoid calling it |
 | --- | --- | --- |
 | **Parameter lock** (**p-lock**) | A per-step override of a parameter. v1 ships one: **pitch**. Extensible to filter/decay/probability later. | knob value, tweak, modifier, automation |
-| **Step selection** | The UI state where one step is focused so its knob is shown. | active step (reserved for the playhead), edit mode |
+| **Step selection** | The one step the control panel's pitch knob acts on. Shown with a silver ring around its step pad. Set by clicking a step. | active step (reserved for the playhead), edit mode, selected cell |
 
 ## Per-track control
 
 | Term | Definition | Avoid calling it |
 | --- | --- | --- |
-| **Volume** | Per-track level (the bar under the track name). | gain (in UI), level, amplitude |
-| **Mute** | Track silenced. Toggled via the track's color swatch. | off, disable, hide |
-| **Solo** | Isolate one track; all non-soloed tracks are silenced. | focus, isolate (in code as verb is fine) |
-
-## Audiovisual layer
-
-| Term | Definition | Avoid calling it |
-| --- | --- | --- |
-| **Visualizer** | The reactive graphics layer (particle field + spectrum bar). | animation, canvas (that's the tech), fx |
-| **Idle / Active** | Visualizer states: idle when stopped, active when playing. | on/off, paused, running |
-| **Spectrum bar** | The row of colored segments along the bottom of the visualizer. | equalizer, waveform, meter |
-| **Particle field** | The floating reactive dots in the visualizer. | particles (alone is fine), confetti, dots |
+| **Volume** | Per-track level, set with the track's volume knob. | gain (in UI), level, amplitude |
+| **Mute** | Track silenced. Toggled with the track's **M** button. | off, disable, hide |
+| **Solo** | Isolate one track; all non-soloed tracks are silenced. Toggled with the track's **S** button. | focus, isolate (in code as verb is fine) |
 
 ## Persistence
 
@@ -119,5 +127,19 @@ drift this file exists to prevent. Added 2026-09-24.
 
 | Term | Definition |
 | --- | --- |
-| **Pulse** | The product name shown to users ("Audiovisual Sequencer"). |
+| **Beat It** | The product name shown to users (since 2026-12-01). |
+| **Pulse** | The former product name. Still the Angular project and package name until the code rename task; do not use it in new UI copy. |
 | **Sequencer** | Internal project codename. Not shown in UI. |
+
+## Retired terms
+
+Kept so old code, commits and docs stay readable. Do not use them for new work.
+
+| Term | Retired | Replaced by |
+| --- | --- | --- |
+| **Kit panel** | 2026-12-01 | Presets row + customize mode |
+| **Kit card** | 2026-12-01 | A preset button in the presets row |
+| **Library** (panel) | 2026-12-01 | Beats page |
+| **Session button** | 2026-12-01 | User menu |
+| **Visualizer**, **Idle / Active**, **Spectrum bar**, **Particle field** | 2026-12-01 | Nothing — the visualizer was removed |
+| **Step orb** | 2026-12-01 | Step pad |

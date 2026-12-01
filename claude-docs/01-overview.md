@@ -1,8 +1,35 @@
-# Pulse — Project Overview & Spec
+# Beat It — Project Overview & Spec
 
-> Project codename: **Sequencer**. Product name: **Pulse** ("Audiovisual Sequencer").
+> Project codename: **Sequencer**. Product name: **Beat It** (formerly **Pulse**).
 > Document 1 of 7 in the planning set.
-> Status: **Draft — design received, reconciling open points.** Last updated 2026-06-29.
+> Status: **v1 shipped; Beat It redesign decided, not yet built.** Last updated 2026-12-01.
+
+## Beat It redesign (decided 2026-12-01)
+
+The product is renamed **Beat It** and redesigned as a hardware mixer. Full visual spec and
+build tasks: `07-beat-it-design-handoff.md`. Where this section disagrees with the older
+sections below, **this section wins**.
+
+- **Two pages.** **Home** (`/`) holds the mixer. **Beats** (`/beats`) lists saved beats:
+  each can be **previewed** in place or **loaded** onto Home. An app-wide header (logo,
+  name, Home/Beats nav, user menu) and a simple footer frame both.
+- **Kit panel removed.** Preset kits are a row of buttons on the mixer; swapping a track's
+  voice happens in **customize mode** (a voice picker on each track).
+- **Library panel removed.** Its job moves to the Beats page.
+- **Visualizer removed.** It is no longer part of the product, so "audiovisual" no longer
+  describes it; the headline is now the instrument and its hardware feel.
+- **Control panel** replaces the transport bar: play/stop, clear, a BPM display with a
+  **tempo knob**, a **pitch knob** for the step selection, the current beat's title with
+  Save, and a reserved space for effects.
+- **Per-track volume** is a knob instead of a bar.
+- **Look:** black, dark gray, silver and neon pink; step pads glow orange in a different
+  shade per track; the mixer floats over a pink underglow.
+
+Unchanged: 8 tracks × 16 steps, synthesized voices, preset kits, mute/solo, per-step pitch,
+auto-save, accounts and saved beats.
+
+Still to decide (open questions in 07): how a preview on the Beats page interacts with
+playback on Home, where "unsaved changes" shows, and how far the rename goes in code.
 
 ## What Pulse is
 
@@ -55,6 +82,8 @@ a post-v1 direction.
 > aesthetic. This needs to be reconciled in the visual design.
 
 ## Visualizer (v1) — the "audiovisual" half
+
+> **Removed 2026-12-01** (Beat It redesign). Kept below as a record of v1.
 
 A live visual layer reacts to the running pattern. From the design it has two
 parts: a **floating particle field** (idle when stopped, animated when playing)

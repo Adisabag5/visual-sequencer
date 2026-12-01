@@ -1,18 +1,25 @@
-# CLAUDE.md — Working rules for Pulse
+# CLAUDE.md — Working rules for Beat It
 
 > This file steers any AI coding agent (and human) working in this repo.
 > Read it before writing code. It is short on purpose. Keep it current.
-> Project codename: **Sequencer** · Product: **Pulse** (Audiovisual Sequencer).
+> Project codename: **Sequencer** · Product: **Beat It** (formerly Pulse).
 
-## What Pulse is (one paragraph)
+## What Beat It is (one paragraph)
 
-An Angular web app: an 8-track × 16-step audiovisual drum-machine sequencer.
-Built-in samples, tempo/transport, per-track volume/mute/solo, per-step pitch
-(select-then-tweak knob), and a headline reactive visualizer. The sequencer itself
-still works offline and auto-saves to the browser. Designed to wrap to mobile later
-(PWA → Capacitor). Full spec in `claude-docs/01-overview.md`.
+An Angular web app: an 8-track × 16-step drum-machine sequencer that looks like a
+hardware mixer. Synthesized voices, preset kits, a control panel (transport, tempo knob,
+step-pitch knob, save), per-track volume knob/mute/solo, and a customize mode for swapping
+voices. Two pages: **Home** (the mixer) and **Beats** (saved beats, with preview and load).
+The sequencer itself still works offline and auto-saves to the browser. Designed to wrap
+to mobile later (PWA → Capacitor). Full spec in `claude-docs/01-overview.md`.
 
-**Accounts (added 2026-08-22).** Pulse now has a backend: `sequencer-server` (checked out
+**Redesign in progress (decided 2026-12-01).** The product is now named **Beat It** and
+is moving to the mixer design in `claude-docs/07-beat-it-design-handoff.md`: the Kit panel,
+Library panel and visualizer are being removed. Until each build task lands, the code still
+shows the Pastel design from `06-design-handoff.md` and still uses `pulse` as the project
+and package name — renaming the code is its own task.
+
+**Accounts (added 2026-08-22).** The app has a backend: `sequencer-server` (checked out
 locally at `~/DEV/nest-server`), a NestJS +
 MySQL API providing sign up / sign in, profiles, collections and saved **beats**. This
 replaced the original "client-only, no backend" scope. The pattern still auto-saves
@@ -71,23 +78,25 @@ locally; the server is what lets a person keep named beats across devices.
 - **Tailwind CSS v4** utilities for layout/most styling.
 - Pull colors, radii, blur, and glow from **design tokens** (CSS variables in
   `src/styles/`). Do not hardcode hex values in components.
-- Component SCSS only for things utilities do poorly (orb gradients/glows).
+- Component SCSS only for things utilities do poorly (step pad glows, knobs, the
+  underglow).
 - **No inline styles — ever** (decided 2026-07-07). Templates must not contain
   `style="…"` attributes or `[style.*]`/`[ngStyle]` bindings. All CSS rules live in
   stylesheet files (component SCSS or `src/styles/`). Dynamic values cross into CSS
   only as CSS custom properties or classes set from the component class (host
   bindings / `[class.x]`); the rules that consume them live in the stylesheet.
-- Match the Pulse design: pastel, glassmorphism, glowing gradient orbs, rounded font.
+- Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
+  mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
+  glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.
 
-## Audio & visualizer
+## Audio
 
 - All sound goes through `AudioEngine` (`claude-docs/03-audio-engine.md`).
 - Per-step **pitch** = playback-rate/detune from a semitone offset on the step.
   Keep the per-step parameter path **extensible** (filter/decay/probability later).
 - Resume the AudioContext on the **first user gesture** (`unlock()`).
-- Visualizer = **Canvas 2D** + one `requestAnimationFrame` loop. Spectrum bar reads
-  the engine analyser; particles consume `StepTrigger` events. Pause the loop when
-  idle.
+- **No visualizer** (removed 2026-12-01). The engine's analyser and `StepTrigger` feed may
+  stay, but nothing in the UI should be built on them without Adi's say-so.
 
 ## Persistence
 
@@ -212,13 +221,17 @@ project and an account-linking design), password reset, and email verification.
 
 ## Doc map
 
-- `claude-docs/01-overview.md` — what Pulse is, v1 scope.
+- `claude-docs/01-overview.md` — what Beat It is, scope.
 - `claude-docs/02-glossary.md` — naming. **Read this.**
-- `claude-docs/03-audio-engine.md` — timing, Tone.js, pitch, visualizer feed.
+- `claude-docs/03-audio-engine.md` — timing, Tone.js, pitch.
 - `claude-docs/04-tech-stack.md` — versions and choices.
-- `claude-docs/05-architecture.md` — layers, folders, component tree.
-- `claude-docs/06-design-handoff.md` — **visual source of record**: exact tokens, step-cell
-  states, layout, the received Pastel design. Design wins for visuals.
+- `claude-docs/05-architecture.md` — layers, folders, component tree, routes.
+- `claude-docs/06-design-handoff.md` — the Pastel v2 design the code shows today, and the
+  **synth voice math**, which still applies. Superseded for visuals by 07.
+- `claude-docs/07-beat-it-design-handoff.md` — **visual source of record**: the Beat It
+  mixer design — tokens, step pad states, track shades, knob, pages, and the build tasks.
+  Design wins for visuals. Canvas: https://claude.ai/artifact/6FLQS4qNfPZK6W7QVo9vAa
+  (private to Adi).
 - `CLAUDE.md` — **this file**: rules, conventions, toolchain, workflow.
 
 Mobile-readiness (PWA → Capacitor) is covered inline in the tech-stack and
