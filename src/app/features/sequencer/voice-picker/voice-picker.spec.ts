@@ -11,12 +11,12 @@ describe('VoicePicker', () => {
     return fixture;
   }
 
-  it('shows the voice name, track number, and the 6 category groups', async () => {
+  it('shows the voice name, names the track, and lists the 6 category groups', async () => {
     const fixture = render();
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Kick');
-    expect(el.textContent).toContain('3');
+    expect(el.querySelector('select')?.getAttribute('aria-label')).toBe('Voice for track 3');
     expect(el.querySelectorAll('optgroup').length).toBe(6);
     expect(el.querySelectorAll('option').length).toBe(30);
   });

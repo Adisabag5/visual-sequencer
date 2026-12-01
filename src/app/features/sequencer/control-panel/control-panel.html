@@ -1,0 +1,103 @@
+<section class="section">
+  <span class="panel-label">Transport</span>
+  <div class="row">
+    <button
+      type="button"
+      class="play-btn"
+      [class.is-playing]="transport.isPlaying()"
+      [attr.aria-pressed]="transport.isPlaying()"
+      aria-label="Play / Stop"
+      (click)="togglePlay.emit()"
+    >
+      @if (transport.isPlaying()) {
+        <svg class="play-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" />
+        </svg>
+      } @else {
+        <svg class="play-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" />
+        </svg>
+      }
+    </button>
+    <button type="button" class="hw-btn clear-btn" (click)="clearPattern.emit()">Clear</button>
+  </div>
+</section>
+
+<section class="section">
+  <span class="panel-label">Tempo</span>
+  <div class="row">
+    <div class="lcd bpm-display">
+      <span class="bpm-value" data-testid="bpm">{{ transport.bpm() }}</span>
+      <span class="bpm-unit">BPM</span>
+    </div>
+    <app-knob
+      size="lg"
+      label="Tempo"
+      ariaLabel="Tempo"
+      [value]="transport.bpm()"
+      [min]="minBpm"
+      [max]="maxBpm"
+      [step]="1"
+      [defaultValue]="defaultBpm"
+      [valueText]="bpmText()"
+      (valueChange)="bpmChange.emit($event)"
+    />
+  </div>
+</section>
+
+<section class="section">
+  <span class="panel-label">Step</span>
+  <div class="row">
+    <app-knob
+      size="lg"
+      label="Pitch"
+      ariaLabel="Step pitch"
+      [value]="pitch()"
+      [min]="minPitch"
+      [max]="maxPitch"
+      [step]="1"
+      [defaultValue]="0"
+      [dim]="selected() === null"
+      [readout]="pitchReadout()"
+      [valueText]="pitchText()"
+      (valueChange)="pitchChange.emit($event)"
+    />
+    <div class="step-info">
+      <span class="step-name">{{ selectionLabel() }}</span>
+      <span class="step-hint">Pick a step, then turn</span>
+    </div>
+  </div>
+</section>
+
+<section class="section section-beat">
+  <span class="panel-label">Beat</span>
+  <div class="row">
+    <div class="lcd beat-display" data-testid="beat-display">
+      <span class="lcd-text beat-title">{{ beatTitle() }}</span>
+      @if (edited()) {
+        <span class="beat-edited">· Edited</span>
+      }
+    </div>
+    <app-save-control />
+  </div>
+</section>
+
+<section class="section section-fx" aria-label="Effects, coming soon">
+  <span class="panel-label panel-label-faint">FX · Coming soon</span>
+  <div class="row fx-slot">
+    <app-knob
+      size="sm"
+      label="—"
+      ariaLabel="Effect slot 1, not available yet"
+      [value]="0"
+      [dim]="true"
+    />
+    <app-knob
+      size="sm"
+      label="—"
+      ariaLabel="Effect slot 2, not available yet"
+      [value]="0"
+      [dim]="true"
+    />
+  </div>
+</section>

@@ -1,0 +1,84 @@
+<main class="page">
+  <div class="heading">
+    <div>
+      <p class="eyebrow">Saved beats</p>
+      <h1 class="title">Your beats</h1>
+    </div>
+    @if (auth.isSignedIn() && beats.total() !== null) {
+      <span class="count">{{ beats.total() }} saved</span>
+    }
+  </div>
+
+  <div class="stage">
+    <div class="stage-glow-wide" aria-hidden="true"></div>
+    <div class="stage-glow-core" aria-hidden="true"></div>
+
+    <section class="chassis list" aria-label="Saved beats">
+      @if (auth.isRestoring()) {
+        <p class="note">Checking your session…</p>
+      } @else if (!auth.isSignedIn()) {
+        <div class="signed-out">
+          <p class="note">Your saved beats live with your account.</p>
+          <button type="button" class="signin-btn" (click)="signIn()">Sign in</button>
+        </div>
+      } @else {
+        @if (pendingLoad(); as beat) {
+          <div class="confirm" role="alertdialog" aria-label="Load over unsaved changes">
+            <p class="confirm-text">
+              The grid has unsaved changes. Loading <strong>{{ beat.title }}</strong> will discard
+              them.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="hw-btn" (click)="confirmLoad()">Load anyway</button>
+              <button type="button" class="hw-btn" (click)="cancelLoad()">Cancel</button>
+            </div>
+          </div>
+        }
+
+        @if (pendingDelete(); as beat) {
+          <div class="confirm" role="alertdialog" aria-label="Delete beat">
+            <p class="confirm-text">
+              Delete <strong>{{ beat.title }}</strong> for good? This cannot be undone.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="hw-btn hw-btn-danger" (click)="confirmDelete()">
+                Delete
+              </button>
+              <button type="button" class="hw-btn" (click)="cancelDelete()">Cancel</button>
+            </div>
+          </div>
+        }
+
+        @if (beats.listError(); as error) {
+          <p class="note note-error" role="alert">{{ error }}</p>
+        }
+
+        @if (beats.beats().length === 0 && !beats.isListLoading() && !beats.listError()) {
+          <p class="note">Nothing saved yet. Build a pattern on Home and hit Save.</p>
+        }
+
+        @for (beat of beats.beats(); track beat.id) {
+          <app-beat-row
+            [beat]="beat"
+            [summary]="summaryOf(beat)"
+            [active]="beats.currentBeat()?.id === beat.id"
+            [previewing]="preview.previewing() === beat.id"
+            [playheadStep]="playhead.step()"
+            (preview)="onPreview(beat)"
+            (loadBeat)="onLoad(beat)"
+            (rename)="onRename(beat, $event)"
+            (remove)="onRemove(beat)"
+          />
+        }
+
+        @if (beats.isListLoading()) {
+          <p class="note">Loading…</p>
+        }
+
+        @if (beats.hasNext()) {
+          <button type="button" class="hw-btn more-btn" (click)="loadMore()">Load more</button>
+        }
+      }
+    </section>
+  </div>
+</main>

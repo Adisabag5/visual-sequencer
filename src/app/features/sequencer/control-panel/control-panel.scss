@@ -1,0 +1,147 @@
+/* The control panel (07 §4.1): a brushed-metal strip of sections. */
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-edge);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-panel);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 18px;
+  border-right: 1px solid var(--color-edge);
+}
+
+.section-beat {
+  flex: 1;
+  min-width: 260px;
+}
+
+.section-fx {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.panel-label-faint {
+  color: var(--color-faint);
+}
+
+.play-btn {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--color-edge-strong);
+  background: var(--key-bg);
+  box-shadow: var(--shadow-key);
+  color: var(--color-silver);
+  cursor: pointer;
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &.is-playing {
+    color: var(--color-neon);
+    box-shadow: var(--glow-play);
+  }
+}
+
+.bpm-display {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 112px;
+  height: 68px;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+
+.bpm-value {
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-neon);
+  text-shadow: var(--glow-text);
+}
+
+.bpm-unit {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--color-neon-deep);
+}
+
+.step-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 130px;
+}
+
+.step-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.step-hint {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-dim);
+}
+
+.beat-display {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.beat-title {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.beat-edited {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-silver);
+}
+
+.fx-slot {
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--color-popover-edge);
+}
+
+.clear-btn {
+  text-transform: uppercase;
+}

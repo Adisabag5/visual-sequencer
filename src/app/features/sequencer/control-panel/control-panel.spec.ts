@@ -1,0 +1,92 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { PatternStore } from '../../../state/pattern.store';
+import { SelectionStore } from '../../../state/selection.store';
+import { TransportStore } from '../../../state/transport.store';
+import { ControlPanel, formatPitch } from './control-panel';
+
+describe('formatPitch', () => {
+  it('signs positive offsets and reads in semitones', () => {
+    expect(formatPitch(3)).toBe('+3 st');
+    expect(formatPitch(0)).toBe('0 st');
+    expect(formatPitch(-5)).toBe('-5 st');
+  });
+});
+
+describe('ControlPanel', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  function render() {
+    const fixture = TestBed.createComponent(ControlPanel);
+    const el = fixture.nativeElement as HTMLElement;
+    const slider = (name: string) =>
+      el.querySelector(`[role="slider"][aria-label="${name}"]`) as HTMLElement;
+    return { fixture, el, slider };
+  }
+
+  it('shows the tempo on the display and the knob', async () => {
+    const { fixture, el, slider } = render();
+    TestBed.inject(TransportStore).setBpm(124);
+    await fixture.whenStable();
+
+    expect(el.querySelector('[data-testid="bpm"]')?.textContent?.trim()).toBe('124');
+    expect(slider('Tempo').getAttribute('aria-valuetext')).toBe('124 BPM');
+  });
+
+  it('emits a new tempo from the knob', async () => {
+    const { fixture, slider } = render();
+    const seen: number[] = [];
+    fixture.componentInstance.bpmChange.subscribe((v) => seen.push(v));
+    await fixture.whenStable();
+
+    slider('Tempo').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(seen).toEqual([119]);
+  });
+
+  it('dims the pitch knob until a step is picked, then names the step', async () => {
+    const { fixture, el, slider } = render();
+    await fixture.whenStable();
+    expect(slider('Step pitch').getAttribute('aria-disabled')).toBe('true');
+    expect(el.textContent).toContain('No step picked');
+
+    TestBed.inject(SelectionStore).select(2, 4);
+    TestBed.inject(PatternStore).setStepPitch(2, 4, 3);
+    await fixture.whenStable();
+
+    expect(slider('Step pitch').getAttribute('aria-disabled')).toBeNull();
+    expect(slider('Step pitch').getAttribute('aria-valuenow')).toBe('3');
+    expect(el.textContent).toContain('Step 5 · Snare');
+    expect(el.textContent).toContain('+3 st');
+  });
+
+  it('emits play and clear', async () => {
+    const { fixture, el } = render();
+    const seen: string[] = [];
+    fixture.componentInstance.togglePlay.subscribe(() => seen.push('play'));
+    fixture.componentInstance.clearPattern.subscribe(() => seen.push('clear'));
+    await fixture.whenStable();
+
+    (el.querySelector('button[aria-label="Play / Stop"]') as HTMLButtonElement).click();
+    (el.querySelector('.clear-btn') as HTMLButtonElement).click();
+
+    expect(seen).toEqual(['play', 'clear']);
+  });
+
+  it('says the beat is not saved yet when there is no current beat', async () => {
+    const { fixture, el } = render();
+    await fixture.whenStable();
+
+    expect(el.querySelector('[data-testid="beat-display"]')?.textContent).toContain(
+      'Not saved yet',
+    );
+  });
+});

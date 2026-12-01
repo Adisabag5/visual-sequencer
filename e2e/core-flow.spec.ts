@@ -1,20 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { closeKitPanel, expectBpm, expectSaved, openApp, orb, orbsOn, playButton } from './helpers';
+import { expectBpm, expectSaved, nudgeTempo, openApp, pad, padsOn, playButton } from './helpers';
 
 /**
  * Core sequencer flow (CLAUDE.md): toggle steps → play → inspect → clear →
- * reload restores. The kit panel starts open, so each test closes it first
- * to keep the grid fully clickable.
+ * reload restores.
  */
 test.describe('core flow', () => {
   test.beforeEach(async ({ page }) => {
     await openApp(page);
-    await closeKitPanel(page);
   });
 
   test('steps toggle on and off', async ({ page }) => {
     await page.getByRole('button', { name: 'Clear' }).click();
-    const step = orb(page, 0, 3);
+    const step = pad(page, 0, 3);
     await expect(step).toHaveAttribute('aria-pressed', 'false');
     await step.click();
     await expect(step).toHaveAttribute('aria-pressed', 'true');
@@ -24,9 +22,9 @@ test.describe('core flow', () => {
 
   test('play advances the playhead; stop halts it', async ({ page }) => {
     await playButton(page).click();
-    await expect(page.locator('app-transport-bar .play-square')).toBeVisible();
+    await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true');
 
-    // Exactly one ruler column is lit, and it moves as the transport runs.
+    // Exactly one step number is lit, and it moves as the transport runs.
     const playheadColumn = () =>
       page
         .locator('.ruler-slot')
@@ -36,23 +34,38 @@ test.describe('core flow', () => {
     await expect.poll(playheadColumn).not.toBe(first);
 
     await playButton(page).click();
-    await expect(page.locator('app-transport-bar .play-triangle')).toBeVisible();
+    await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.ruler-playhead')).toHaveCount(0);
   });
 
   test('clear turns every step off', async ({ page }) => {
     // The default kit ships with a preset pattern, so the grid starts non-empty.
-    expect(await orbsOn(page).count()).toBeGreaterThan(0);
+    expect(await padsOn(page).count()).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Clear' }).click();
-    await expect(orbsOn(page)).toHaveCount(0);
+    await expect(padsOn(page)).toHaveCount(0);
+  });
+
+  test('clicking a step picks it for the pitch knob', async ({ page }) => {
+    const knob = page.getByRole('slider', { name: 'Step pitch' });
+    await expect(knob).toHaveAttribute('aria-disabled', 'true');
+
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await pad(page, 2, 5).click();
+
+    await expect(page.locator('app-control-panel')).toContainText('Step 6 · Snare');
+    await knob.focus();
+    await knob.press('ArrowUp');
+    await knob.press('ArrowUp');
+
+    await expect(knob).toHaveAttribute('aria-valuenow', '2');
+    await expectSaved(page, (s) => s.tracks[2].steps[5].pitch === 2);
   });
 
   test('pattern and tempo survive a reload', async ({ page }) => {
     await page.getByRole('button', { name: 'Clear' }).click();
-    await orb(page, 0, 0).click();
-    await orb(page, 2, 5).click();
-    await page.getByRole('button', { name: 'Increase BPM' }).click();
-    await page.getByRole('button', { name: 'Increase BPM' }).click();
+    await pad(page, 0, 0).click();
+    await pad(page, 2, 5).click();
+    await nudgeTempo(page, 4);
     await expectBpm(page, 122);
 
     await expectSaved(
@@ -62,8 +75,8 @@ test.describe('core flow', () => {
     await page.reload();
 
     await expectBpm(page, 122);
-    await expect(orbsOn(page)).toHaveCount(2);
-    await expect(orb(page, 0, 0)).toHaveAttribute('aria-pressed', 'true');
-    await expect(orb(page, 2, 5)).toHaveAttribute('aria-pressed', 'true');
+    await expect(padsOn(page)).toHaveCount(2);
+    await expect(pad(page, 0, 0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pad(page, 2, 5)).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -1,13 +1,8 @@
 @import 'tailwindcss';
 
-/* ---------- Self-hosted fonts (public/fonts) ---------- */
-@font-face {
-  font-family: 'Fredoka';
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('/fonts/fredoka-variable.woff2') format('woff2');
-}
+/* ---------- Self-hosted fonts (public/fonts) ----------
+   Space Grotesk is not self-hosted yet: until its woff2 lands in public/fonts the
+   stack below falls back to the system UI font. Space Mono is already here. */
 @font-face {
   font-family: 'Space Mono';
   font-style: normal;
@@ -24,113 +19,269 @@
 }
 
 /* ---------- Design tokens → Tailwind utilities (colors + fonts) ----------
+   Beat It mixer design — claude-docs/07-beat-it-design-handoff.md §2.
    `static` so every token is emitted as a CSS variable even when no utility
-   references it — component SCSS consumes several of these via var(). */
+   references it — component SCSS consumes most of these via var(). */
 @theme static {
-  --font-sans: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Space Mono', ui-monospace, monospace;
 
-  --color-ink: #2c2545;
-  --color-mono: #a99ac9;
-  --color-btn: #6b5ba8;
-  --color-eyebrow: #9e86e8;
-  --color-accent: #f2c84b;
-  --color-amber: #e0a93b;
-  --color-green: #2fcb97;
-  --color-chip-ink: #4a4266;
-  --color-slot-num: #c9bee3;
-  --color-dot-idle: #c9bee3;
+  --color-page: #050506;
+  --color-chrome: #0a0a0b;
+  --color-chassis-top: #19191c;
+  --color-chassis-bottom: #111113;
+  --color-panel-top: #232327;
+  --color-panel-bottom: #1a1a1d;
+  --color-well: #0e0e10;
+  --color-lcd: #050505;
+  --color-lcd-edge: #2a2a2f;
+  --color-popover: #161618;
+  --color-popover-edge: #34343a;
+  --color-key-top: #2c2c31;
+  --color-key-bottom: #1c1c20;
+  --color-pad-off-top: #2b2b30;
+  --color-pad-off-bottom: #1e1e22;
+  --color-pad-head-top: #4a4a51;
+  --color-pad-head-bottom: #36363c;
+  --color-line: #1c1c20;
+  --color-header-line: #222226;
+  --color-footer-line: #1a1a1d;
+  --color-edge: #2e2e34;
+  --color-edge-strong: #3a3a40;
+  --color-led-off: #34343a;
+  --color-row-playing: #1a1117;
+  --color-row-playing-edge: #4a1d35;
+  --color-option-current: #2a1020;
 
-  /* Category colors (kit system v2). Must match CATEGORY_COLORS in
-     src/app/core/voice-library.ts (kept there as data for the Canvas visualizer). */
-  --color-cat-low: #9e86e8;
-  --color-cat-low-light: #c7b8f5;
-  --color-cat-tonal: #3fa9e8;
-  --color-cat-tonal-light: #9ad8f2;
-  --color-cat-snare: #7c66d6;
-  --color-cat-snare-light: #b3a0ee;
-  --color-cat-hat: #2fcb97;
-  --color-cat-hat-light: #9be8c8;
-  --color-cat-perc: #eba92e;
-  --color-cat-perc-light: #f6d885;
-  --color-cat-fx: #e86fa6;
-  --color-cat-fx-light: #f4aecb;
+  --color-ink: #e8e9ec;
+  --color-white: #ffffff;
+  --color-silver: #c9ccd1;
+  --color-dim: #8e9198;
+  --color-faint: #5c5f66;
+  --color-logo-edge: #6b6e75;
+
+  --color-neon: #ff2e93;
+  --color-neon-soft: #ff4fa3;
+  --color-neon-hot: #ff6ab4;
+  --color-neon-deep: #a8366e;
+  --color-hot-core: #fff4e8;
 }
 
-/* ---------- Design tokens (one-offs: gradients, shadows, hairlines) ---------- */
+/* ---------- Design tokens (one-offs: gradients, shadows, glows) ---------- */
 :root {
-  --page-bg: radial-gradient(125% 110% at 50% -8%, #fbf7ff 0%, #f1e9ff 55%, #e9defb 100%);
-  --card-bg: rgba(255, 255, 255, 0.6);
-  --transport-bg: rgba(255, 255, 255, 0.5);
-  --viz-bg: linear-gradient(180deg, #f4eeff, #ece2fb);
-  --play-gradient: linear-gradient(120deg, #8fd3f4, #a98bee 52%, #5fe0b0);
+  --radius-chassis: 22px;
+  --radius-panel: 16px;
+  --radius-control: 10px;
+  --radius-pad: 7px;
+  --radius-menu: 14px;
 
-  /* Kit panel (design handoff v2, "Kit Panel") */
-  --panel-bg: rgba(251, 249, 255, 0.92);
-  --panel-scroll-thumb: rgba(158, 134, 232, 0.3);
-  --seg-bg: rgba(158, 134, 232, 0.12);
-  --seg-active-gradient: linear-gradient(120deg, #a98bee, #8fd3f4);
-  --kit-tab-gradient: linear-gradient(160deg, #a98bee, #8fd3f4);
-  --field-bg: #f7f4fe;
-  --card-active-bg: linear-gradient(180deg, #fbf7ff, #f3ecff);
+  --chassis-bg: linear-gradient(180deg, var(--color-chassis-top), var(--color-chassis-bottom));
+  --panel-bg:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 1.8%) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--color-panel-top), var(--color-panel-bottom));
+  --key-bg: linear-gradient(180deg, var(--color-key-top), var(--color-key-bottom));
+  --mute-on-bg: linear-gradient(180deg, #e4e6ea, #a9adb4);
+  --solo-on-bg: linear-gradient(180deg, #ff5aae, var(--color-neon));
+  --screw-bg: radial-gradient(circle at 35% 35%, var(--color-silver), #4a4d52);
+  --knob-cap: radial-gradient(
+    circle at 35% 28%,
+    #f5f6f8 0%,
+    #bfc3c9 36%,
+    #70747b 76%,
+    #3c3f44 100%
+  );
+  --knob-cap-dim: radial-gradient(circle at 35% 28%, #6a6d73 0%, #45474c 45%, #26272a 100%);
+  --knob-track: #2a2a2f;
 
-  --hairline: rgba(158, 134, 232, 0.16);
-  --ring-slot: rgba(158, 134, 232, 0.18);
-  --ring-panel: rgba(158, 134, 232, 0.2);
-  --ring-cell: rgba(158, 134, 232, 0.22);
-  --ring-field: rgba(158, 134, 232, 0.25);
-  --ring-mute: rgba(158, 134, 232, 0.28);
+  --shadow-chassis: inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 -1px 0 rgb(255 79 163 / 45%);
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 8%);
+  --shadow-well: inset 0 2px 10px rgb(0 0 0 / 60%);
+  --shadow-key: inset 0 1px 0 rgb(255 255 255 / 7%), 0 2px 0 #000;
+  --shadow-key-pressed: inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 0 #000;
+  --shadow-pad-current: inset 0 1px 0 rgb(255 255 255 / 12%), 0 2px 0 #000;
+  --shadow-pad-inaudible: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 0 #000;
+  --shadow-lcd: inset 0 2px 8px rgb(0 0 0 / 90%);
+  --shadow-menu: 0 24px 48px rgb(0 0 0 / 70%);
+  --shadow-knob:
+    0 4px 8px rgb(0 0 0 / 70%), inset 0 -3px 4px rgb(0 0 0 / 35%),
+    inset 0 2px 2px rgb(255 255 255 / 45%);
 
-  --shadow-card:
-    0 30px 70px -34px rgba(120, 95, 200, 0.5), inset 0 0 0 1px rgba(158, 134, 232, 0.16);
-  --shadow-cell-off:
-    inset 0 0 0 1.5px rgba(158, 134, 232, 0.22), 0 2px 5px rgba(130, 105, 205, 0.12);
-  --shadow-play: 0 0 24px -3px rgba(140, 120, 235, 0.7);
-  --shadow-btn: 0 1px 2px rgba(130, 105, 205, 0.1);
-  --shadow-panel: 24px 0 60px -30px rgba(120, 95, 200, 0.55);
-  --shadow-kit-tab: 6px 0 20px -8px rgba(140, 120, 235, 0.7);
-  --shadow-seg-active: 0 4px 12px -4px rgba(140, 120, 235, 0.6);
-  --shadow-card-active:
-    0 0 0 3px rgba(158, 134, 232, 0.15), 0 8px 20px -10px rgba(120, 95, 200, 0.5);
-  --shadow-card-idle: 0 1px 2px rgba(130, 105, 205, 0.08);
-
-  /* Green neon glow — the design's un-muted / LIVE signal (handoff "Colour").
-     Reused by the session button to mean "signed in". */
-  --glow-green: 0 0 11px rgba(47, 203, 151, 0.55);
+  --glow-led: 0 0 8px var(--color-neon);
+  --glow-text: 0 0 10px rgb(255 46 147 / 75%);
+  --glow-text-soft: 0 0 8px rgb(255 46 147 / 50%);
+  --glow-play: 0 0 0 1px var(--color-neon), 0 0 26px rgb(255 46 147 / 55%);
+  --glow-solo: 0 0 14px rgb(255 46 147 / 60%);
+  --glow-signin: 0 0 18px rgb(255 46 147 / 45%);
 }
 
+/* ---------- Track shades (07 §4.4) ----------
+   A track's lit step pads glow in its own orange, fixed by position. Rows set
+   `.track-shade-<index>`; the pad styles read --track-hue and --track-lift. */
+.track-shade-0 {
+  --track-hue: 8;
+  --track-lift: 0%;
+}
+.track-shade-1 {
+  --track-hue: 13;
+  --track-lift: 2%;
+}
+.track-shade-2 {
+  --track-hue: 18;
+  --track-lift: 3%;
+}
+.track-shade-3 {
+  --track-hue: 23;
+  --track-lift: 5%;
+}
+.track-shade-4 {
+  --track-hue: 29;
+  --track-lift: 6%;
+}
+.track-shade-5 {
+  --track-hue: 34;
+  --track-lift: 8%;
+}
+.track-shade-6 {
+  --track-hue: 39;
+  --track-lift: 9%;
+}
+.track-shade-7 {
+  --track-hue: 44;
+  --track-lift: 11%;
+}
+
+/* ---------- Page ---------- */
 body {
   min-height: 100dvh;
-  background: var(--page-bg);
+  margin: 0;
+  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
-/* ---------- Track color scope ----------
-   `.cat-<category>` sets the two track colors; component styles consume
-   var(--track-main) / var(--track-light). CSS variables inherit, so putting the
-   class on a row/orb/chip colors everything inside it. */
-.cat-low {
-  --track-main: var(--color-cat-low);
-  --track-light: var(--color-cat-low-light);
+:focus-visible {
+  outline: 2px solid var(--color-neon-soft);
+  outline-offset: 2px;
 }
-.cat-tonal {
-  --track-main: var(--color-cat-tonal);
-  --track-light: var(--color-cat-tonal-light);
+
+/* ---------- Hardware vocabulary, shared by every page ---------- */
+
+/* Screen-printed section label ("TRANSPORT", "PRESETS"…). */
+.panel-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-dim);
 }
-.cat-snare {
-  --track-main: var(--color-cat-snare);
-  --track-light: var(--color-cat-snare-light);
+
+/* A hardware key: raised face, dark edge, presses down. */
+.hw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-edge-strong);
+  background: var(--key-bg);
+  box-shadow: var(--shadow-key);
+  color: var(--color-silver);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease;
+
+  &:hover {
+    color: var(--color-ink);
+  }
+
+  &:active {
+    transform: translateY(1px);
+    box-shadow: var(--shadow-key-pressed);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--color-neon);
+    color: var(--color-white);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
 }
-.cat-hat {
-  --track-main: var(--color-cat-hat);
-  --track-light: var(--color-cat-hat-light);
+
+/* A small round LED; lit inside a pressed key or with .is-on. */
+.hw-led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-led-off);
 }
-.cat-perc {
-  --track-main: var(--color-cat-perc);
-  --track-light: var(--color-cat-perc-light);
+
+.hw-btn[aria-pressed='true'] .hw-led,
+.hw-led.is-on {
+  background: var(--color-neon);
+  box-shadow: var(--glow-led);
 }
-.cat-fx {
-  --track-main: var(--color-cat-fx);
-  --track-light: var(--color-cat-fx-light);
+
+/* A recessed display window. */
+.lcd {
+  border-radius: var(--radius-control);
+  background: var(--color-lcd);
+  border: 1px solid var(--color-lcd-edge);
+  box-shadow: var(--shadow-lcd);
+}
+
+.lcd-text {
+  font-family: var(--font-mono);
+  color: var(--color-neon-soft);
+  text-shadow: var(--glow-text-soft);
+}
+
+/* ---------- Underglow (07 §3) ----------
+   The light sits outside any overflow box, or it gets clipped. */
+.stage {
+  position: relative;
+  z-index: 0;
+}
+
+.stage-glow-wide,
+.stage-glow-core {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.stage-glow-wide {
+  inset: 6% 3%;
+  border-radius: 48px;
+  background: var(--color-neon);
+  filter: blur(64px);
+  opacity: 0.6;
+}
+
+.stage-glow-core {
+  inset: 30% 22%;
+  border-radius: 50%;
+  background: var(--color-neon-hot);
+  filter: blur(48px);
+  opacity: 0.55;
+}
+
+.chassis {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius-chassis);
+  border: 1px solid var(--color-edge);
+  background: var(--chassis-bg);
+  box-shadow: var(--shadow-chassis);
 }

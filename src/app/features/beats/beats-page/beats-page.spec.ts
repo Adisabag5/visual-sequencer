@@ -1,0 +1,138 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { signal } from '@angular/core';
+import { Beat } from '../../../api/api.types';
+import { AuthStore } from '../../../state/auth.store';
+import { BeatsStore } from '../../../state/beats.store';
+import { PreviewStore } from '../../../state/preview.store';
+import { BeatsPage } from './beats-page';
+
+function beat(id: string, title: string): Beat {
+  return {
+    id,
+    userId: 'u',
+    collectionId: null,
+    title,
+    data: { version: 2 },
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  };
+}
+
+function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
+  const auth = {
+    isSignedIn: signal(opts.signedIn),
+    isRestoring: signal(false),
+    restore: vi.fn().mockResolvedValue(undefined),
+  };
+  const beats = {
+    beats: signal(opts.list ?? []),
+    total: signal(opts.list?.length ?? null),
+    currentBeat: signal(null),
+    isDirty: signal(opts.dirty ?? false),
+    isListLoading: signal(false),
+    listError: signal(null),
+    hasNext: signal(false),
+    refresh: vi.fn().mockResolvedValue(undefined),
+    loadMore: vi.fn(),
+    load: vi.fn().mockReturnValue(true),
+    remove: vi.fn().mockResolvedValue(true),
+    rename: vi.fn(),
+  };
+  const preview = { previewing: signal<string | null>(null), toggle: vi.fn(), stop: vi.fn() };
+
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: AuthStore, useValue: auth },
+      { provide: BeatsStore, useValue: beats },
+      { provide: PreviewStore, useValue: preview },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(BeatsPage);
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (text: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
+      HTMLButtonElement | undefined;
+
+  return { fixture, el, auth, beats, preview, navigate, button };
+}
+
+describe('BeatsPage', () => {
+  it('asks a signed-out visitor to sign in, and fetches nothing', async () => {
+    const { fixture, el, beats } = setup({ signedIn: false });
+    await fixture.whenStable();
+
+    expect(el.textContent).toContain('Your saved beats live with your account.');
+    expect(beats.refresh).not.toHaveBeenCalled();
+  });
+
+  it('lists the account’s beats once the session is known', async () => {
+    const { fixture, el, beats } = setup({
+      signedIn: true,
+      list: [beat('1', 'One'), beat('2', 'Two')],
+    });
+    await fixture.whenStable();
+
+    expect(beats.refresh).toHaveBeenCalled();
+    expect(el.querySelectorAll('app-beat-row').length).toBe(2);
+  });
+
+  it('loads straight onto Home when there is nothing to lose', async () => {
+    const { fixture, beats, navigate, button, preview } = setup({
+      signedIn: true,
+      list: [beat('1', 'One')],
+    });
+    await fixture.whenStable();
+
+    button('Load')!.click();
+
+    expect(preview.stop).toHaveBeenCalled();
+    expect(beats.load).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('asks before loading over unsaved changes', async () => {
+    const { fixture, el, beats, button } = setup({
+      signedIn: true,
+      dirty: true,
+      list: [beat('1', 'One')],
+    });
+    await fixture.whenStable();
+
+    button('Load')!.click();
+    await fixture.whenStable();
+
+    expect(beats.load).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('unsaved changes');
+
+    button('Load anyway')!.click();
+    expect(beats.load).toHaveBeenCalled();
+  });
+
+  it('confirms before deleting', async () => {
+    const { fixture, el, beats, button } = setup({ signedIn: true, list: [beat('1', 'One')] });
+    await fixture.whenStable();
+
+    (el.querySelector('button[aria-label="Delete One"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('cannot be undone');
+    expect(beats.remove).not.toHaveBeenCalled();
+
+    button('Delete')!.click();
+    expect(beats.remove).toHaveBeenCalledWith('1');
+  });
+
+  it('stops a preview when the page goes away', async () => {
+    const { fixture, preview } = setup({ signedIn: true });
+    await fixture.whenStable();
+
+    fixture.destroy();
+
+    expect(preview.stop).toHaveBeenCalled();
+  });
+});

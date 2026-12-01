@@ -1,39 +1,40 @@
-<!-- Ruler -->
-<div class="mb-3 grid grid-cols-[120px_1fr] items-center gap-[18px]">
-  <div></div>
-  <div class="flex gap-3">
+<div class="grid-head" aria-hidden="true">
+  <span class="panel-label">M · S</span>
+  <span class="panel-label">Track</span>
+  <span class="panel-label">Vol</span>
+  <div class="ruler">
     @for (g of beats; track g) {
-      <div class="grid flex-1 grid-cols-4 gap-[9px]">
+      <div class="ruler-group">
         @for (i of beats; track i) {
           @let idx = g * stepsPerBeat + i;
-          <div
-            class="ruler-slot text-center font-mono text-[10px] font-bold"
+          <span
+            class="ruler-slot"
             [class.ruler-beat]="isBeat(idx)"
             [class.ruler-playhead]="isPlayheadCol(idx)"
+            >{{ idx + 1 }}</span
           >
-            {{ ruler[idx] }}
-          </div>
         }
       </div>
     }
   </div>
 </div>
 
-<!-- Tracks -->
-<div class="flex flex-col gap-[14px]">
-  @for (track of pattern.tracks(); track $index) {
-    <app-track-row
-      [track]="track"
-      [currentStep]="transport.currentStep()"
-      [playing]="transport.isPlaying()"
-      [anySoloed]="anySoloed()"
-      (stepToggle)="stepToggle.emit({ trackIndex: $index, stepIndex: $event })"
-      (muteToggle)="muteToggle.emit($index)"
-      (soloToggle)="soloToggle.emit($index)"
-      (volumeChange)="volumeChange.emit({ trackIndex: $index, value: $event })"
-      (pitchChange)="
-        pitchChange.emit({ trackIndex: $index, stepIndex: $event.stepIndex, pitch: $event.pitch })
-      "
-    />
-  }
-</div>
+@for (track of pattern.tracks(); track $index) {
+  <app-track-row
+    [track]="track"
+    [index]="$index"
+    [currentStep]="transport.currentStep()"
+    [playing]="transport.isPlaying()"
+    [anySoloed]="anySoloed()"
+    [customize]="customize.on()"
+    [selectedStep]="selectedOn($index)"
+    (stepToggle)="stepToggle.emit({ trackIndex: $index, stepIndex: $event })"
+    (muteToggle)="muteToggle.emit($index)"
+    (soloToggle)="soloToggle.emit($index)"
+    (volumeChange)="volumeChange.emit({ trackIndex: $index, value: $event })"
+    (pitchChange)="
+      pitchChange.emit({ trackIndex: $index, stepIndex: $event.stepIndex, pitch: $event.pitch })
+    "
+    (voiceChange)="voiceChange.emit({ trackIndex: $index, voice: $event })"
+  />
+}

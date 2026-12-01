@@ -1,0 +1,42 @@
+<span class="panel-label presets-label">Presets</span>
+
+@for (kit of kits; track kit.id) {
+  <button
+    type="button"
+    class="hw-btn preset-btn"
+    [attr.aria-pressed]="pattern.activeKit() === kit.id"
+    (click)="loadKit.emit(kit.id)"
+  >
+    <span class="hw-led" aria-hidden="true"></span>
+    {{ kit.name }}
+  </button>
+}
+
+@if (pattern.activeKit() === null) {
+  <span class="custom-tag" data-testid="custom-kit">● Custom kit</span>
+}
+
+<button
+  type="button"
+  class="hw-btn customize-btn"
+  [attr.aria-pressed]="customize.on()"
+  (click)="customize.toggle()"
+>
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </svg>
+  Customize
+  <span class="hw-led" aria-hidden="true"></span>
+</button>

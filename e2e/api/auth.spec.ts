@@ -1,14 +1,4 @@
-import {
-  closeKitPanel,
-  expect,
-  freshEmail,
-  header,
-  sessionButton,
-  signIn,
-  signOut,
-  signUp,
-  test,
-} from './fixtures';
+import { expect, freshEmail, signIn, signOut, signUp, test, userMenu } from './fixtures';
 
 /**
  * The session, through the browser against a real server. The server's own e2e
@@ -17,11 +7,20 @@ import {
  * it for a token, and the UI reflects all of it.
  */
 test.describe('signing in and out', () => {
-  test('signing up leaves you signed in on the sequencer', async ({ page }) => {
+  test('signing up leaves you signed in on the mixer', async ({ page }) => {
     await signUp(page);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(sessionButton(page)).toHaveText(/sign out/i);
+    await expect(userMenu(page)).toHaveAttribute('data-session', 'signed-in');
+  });
+
+  test('the user menu names the account', async ({ page }) => {
+    const email = await signUp(page);
+
+    await userMenu(page).locator('.user-btn').click();
+
+    await expect(page.getByRole('menu')).toContainText(email);
+    await expect(page.getByRole('menuitem', { name: 'Your beats' })).toBeVisible();
   });
 
   test('the session survives a reload', async ({ page }) => {
@@ -30,7 +29,7 @@ test.describe('signing in and out', () => {
 
     // nothing is persisted but the httpOnly cookie: staying signed in means the
     // boot refresh traded it for a new access token
-    await expect(sessionButton(page)).toHaveText(/sign out/i);
+    await expect(userMenu(page)).toHaveAttribute('data-session', 'signed-in');
   });
 
   test('signing out ends it, and a reload does not bring it back', async ({ page }) => {
@@ -39,7 +38,7 @@ test.describe('signing in and out', () => {
 
     await page.reload();
 
-    await expect(sessionButton(page)).toHaveText(/sign in/i);
+    await expect(userMenu(page)).toHaveAttribute('data-session', 'signed-out');
   });
 
   test('signing back in works', async ({ page }) => {
@@ -48,7 +47,7 @@ test.describe('signing in and out', () => {
 
     await signIn(page, email);
 
-    await expect(sessionButton(page)).toHaveText(/sign out/i);
+    await expect(userMenu(page)).toHaveAttribute('data-session', 'signed-in');
   });
 
   test('a wrong password is refused, and says nothing specific', async ({ page }) => {
@@ -83,22 +82,19 @@ test.describe('signing in and out', () => {
     await expect(page.locator('.auth-error')).toHaveText(/already registered/i);
   });
 
-  test('the library invites a signed-out visitor to sign in', async ({ page }) => {
-    await page.goto('/');
-    await closeKitPanel(page);
-    await page.getByRole('button', { name: 'Open library' }).click();
+  test('the Beats page invites a signed-out visitor to sign in', async ({ page }) => {
+    await page.goto('/beats');
 
-    await expect(page.locator('app-library-panel aside')).toContainText(
+    await expect(page.getByRole('region', { name: 'Saved beats' })).toContainText(
       /saved beats live with your account/i,
     );
   });
 
-  test('the sequencer works signed out', async ({ page }) => {
+  test('the mixer works signed out', async ({ page }) => {
     await page.goto('/');
-    await closeKitPanel(page);
 
     // the instrument has never needed an account; only saving does
-    await expect(header(page)).toContainText('Pulse');
-    await expect(sessionButton(page)).toHaveText(/sign in/i);
+    await expect(page.getByRole('region', { name: 'Mixer' })).toBeVisible();
+    await expect(userMenu(page)).toHaveAttribute('data-session', 'signed-out');
   });
 });

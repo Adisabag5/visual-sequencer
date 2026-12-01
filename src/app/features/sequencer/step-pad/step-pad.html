@@ -1,0 +1,20 @@
+<button
+  type="button"
+  class="pad"
+  [class.is-on]="step().on"
+  [class.is-current]="current()"
+  [class.is-inaudible]="inaudible()"
+  [class.is-selected]="selected()"
+  [attr.aria-pressed]="step().on"
+  [attr.aria-label]="label()"
+  (click)="onClick()"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (wheel)="onWheel($event)"
+>
+  @if (tweaked()) {
+    <span class="pitch-mark" aria-hidden="true"></span>
+  }
+</button>

@@ -1,0 +1,132 @@
+/* User menu (07 §6). */
+:host {
+  position: relative;
+  display: block;
+}
+
+.user-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--color-edge-strong);
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--color-edge-strong),
+    var(--color-panel-bottom)
+  );
+  color: var(--color-silver);
+  cursor: pointer;
+
+  &.is-open {
+    border-color: var(--color-neon);
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+.status-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--color-chrome);
+  background: var(--color-neon);
+  box-shadow: var(--glow-led);
+}
+
+.menu {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  width: 260px;
+  padding: 8px;
+  border-radius: var(--radius-menu);
+  border: 1px solid var(--color-popover-edge);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-menu);
+}
+
+.menu-head {
+  padding: 10px 12px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--color-header-line);
+}
+
+.menu-email {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-key-top);
+  }
+}
+
+.menu-item-signout {
+  color: var(--color-neon-soft);
+}
+
+.menu-copy {
+  margin: 6px 12px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-silver);
+}
+
+.menu-signin {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-neon);
+  color: var(--color-chrome);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--glow-signin);
+}
+
+.menu-foot {
+  margin: 10px 12px 4px;
+  font-size: 13px;
+  color: var(--color-dim);
+}
+
+.menu-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

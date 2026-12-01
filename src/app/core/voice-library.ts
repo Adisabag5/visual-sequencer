@@ -10,7 +10,7 @@ export const CATEGORY_COLORS: Record<Category, { main: string; light: string }> 
   fx: { main: '#E86FA6', light: '#F4AECB' },
 };
 
-/** Category display labels (kit-panel voice-picker groups). */
+/** Category display labels (the voice picker's groups). */
 export const CATEGORY_LABELS: Record<Category, string> = {
   low: 'Low end',
   tonal: 'Bass / tonal',

@@ -1,9 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { closeKitPanel, expectBpm, expectSaved, kitLabel, openApp, orb, orbsOn } from './helpers';
+import {
+  customKitTag,
+  expectBpm,
+  expectSaved,
+  nudgeTempo,
+  openApp,
+  pad,
+  padsOn,
+  presetButton,
+} from './helpers';
 
 /**
- * Kit system (v2): preset kits, per-track voice swapping in the Custom view,
- * and persistence of kit + voices + pattern + tempo across reloads.
+ * Kit system on the mixer: the presets row, customize mode's voice pickers, and
+ * persistence of kit + voices + pattern + tempo across reloads.
  */
 test.describe('kit system', () => {
   test.beforeEach(async ({ page }) => {
@@ -11,39 +20,36 @@ test.describe('kit system', () => {
   });
 
   test('first run loads the default kit', async ({ page }) => {
-    await expect(kitLabel(page)).toHaveText('Musical 8 · 8 · 16');
-    await expect(
-      page.locator('.kit-card', { hasText: 'Musical 8' }).getByText('LOADED'),
-    ).toBeVisible();
+    await expect(presetButton(page, 'Musical 8')).toHaveAttribute('aria-pressed', 'true');
+    await expect(presetButton(page, 'Club / Techno')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('loading a preset kit updates the header and the grid', async ({ page }) => {
-    const clubCard = page.locator('.kit-card', { hasText: 'Club / Techno' });
-    await clubCard.click();
+  test('loading a preset lights it and fills the grid', async ({ page }) => {
+    await presetButton(page, 'Club / Techno').click();
 
-    await expect(kitLabel(page)).toHaveText('Club / Techno · 8 · 16');
-    await expect(clubCard.getByText('LOADED')).toBeVisible();
-
-    // The preset's voices and pattern land in the grid.
-    await closeKitPanel(page);
+    await expect(presetButton(page, 'Club / Techno')).toHaveAttribute('aria-pressed', 'true');
+    await expect(presetButton(page, 'Musical 8')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('app-track-row').nth(3).getByText('Rimshot')).toBeVisible();
-    expect(await orbsOn(page).count()).toBeGreaterThan(0);
+    expect(await padsOn(page).count()).toBeGreaterThan(0);
   });
 
-  test('swapping a voice in the Custom view marks the kit custom', async ({ page }) => {
-    await page.getByRole('button', { name: 'Custom' }).click();
+  test('customize mode swaps a voice and marks the kit custom', async ({ page }) => {
+    await page.getByRole('button', { name: 'Customize' }).click();
     await page.getByLabel('Voice for track 1', { exact: true }).selectOption('marimba');
 
-    await expect(kitLabel(page)).toHaveText('Custom kit · 8 · 16');
-    await closeKitPanel(page);
-    await expect(page.locator('app-track-row').nth(0).getByText('Marimba')).toBeVisible();
+    await expect(customKitTag(page)).toBeVisible();
+    await expect(presetButton(page, 'Musical 8')).toHaveAttribute('aria-pressed', 'false');
+
+    const customize = page.getByRole('button', { name: 'Customize' });
+    await customize.click();
+    await expect(customize).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('app-track-row').nth(0).locator('.track-name')).toHaveText('Marimba');
   });
 
   test('reload restores kit, pattern, and tempo', async ({ page }) => {
-    await page.locator('.kit-card', { hasText: 'Lo-fi / Organic' }).click();
-    await closeKitPanel(page);
-    await orb(page, 0, 1).click(); // off in the Lo-fi preset — a manual edit on top of it
-    await page.getByRole('button', { name: 'Decrease BPM' }).click();
+    await presetButton(page, 'Lo-fi / Organic').click();
+    await pad(page, 0, 1).click(); // off in the Lo-fi preset — a manual edit on top of it
+    await nudgeTempo(page, -2);
     await expectBpm(page, 116);
 
     await expectSaved(
@@ -52,21 +58,20 @@ test.describe('kit system', () => {
     );
     await page.reload();
 
-    await expect(kitLabel(page)).toHaveText('Lo-fi / Organic · 8 · 16');
+    await expect(presetButton(page, 'Lo-fi / Organic')).toHaveAttribute('aria-pressed', 'true');
     await expectBpm(page, 116);
-    await expect(orb(page, 0, 0)).toHaveAttribute('aria-pressed', 'true'); // from the preset
-    await expect(orb(page, 0, 1)).toHaveAttribute('aria-pressed', 'true'); // the manual edit
+    await expect(pad(page, 0, 0)).toHaveAttribute('aria-pressed', 'true'); // from the preset
+    await expect(pad(page, 0, 1)).toHaveAttribute('aria-pressed', 'true'); // the manual edit
   });
 
   test('reload restores custom voices', async ({ page }) => {
-    await page.getByRole('button', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: 'Customize' }).click();
     await page.getByLabel('Voice for track 1', { exact: true }).selectOption('eight08');
 
     await expectSaved(page, (s) => s.activeKit === null && s.tracks[0].voice === 'eight08');
     await page.reload();
 
-    await expect(kitLabel(page)).toHaveText('Custom kit · 8 · 16');
-    // A custom kit reopens the panel on the Custom view, with the swap intact.
-    await expect(page.getByLabel('Voice for track 1', { exact: true })).toHaveValue('eight08');
+    await expect(customKitTag(page)).toBeVisible();
+    await expect(page.locator('app-track-row').nth(0)).toContainText('808 Kick');
   });
 });

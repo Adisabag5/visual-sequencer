@@ -1,54 +1,36 @@
-<app-kit-panel />
-<app-library-panel />
+<main class="page">
+  <h1 class="sr-only">Beat It mixer</h1>
 
-<main class="flex min-h-screen w-full justify-center px-8 pb-16 pt-12">
-  <div class="flex w-full max-w-[980px] flex-col">
-    <!-- Header -->
-    <header class="mb-[26px] flex items-end justify-between">
-      <div>
-        <p class="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-eyebrow">
-          Audiovisual Sequencer
-        </p>
-        <h1 class="text-[38px] font-bold leading-none tracking-[-0.02em] text-ink">Pulse</h1>
-      </div>
-      <div class="flex flex-col items-end gap-[10px]">
-        <p class="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-mono">
-          {{ kitLabel() }}
-        </p>
-        @if (beats.currentBeat(); as beat) {
-          <p class="beat-label font-mono text-[10.5px] font-bold tracking-[0.16em]">
-            {{ beat.title }}
-            @if (beats.isDirty()) {
-              <span class="beat-unsaved"> · unsaved</span>
-            }
-          </p>
-        }
-        <app-session-button />
-      </div>
-    </header>
+  <div class="stage mixer-stage">
+    <div class="stage-glow-wide" aria-hidden="true"></div>
+    <div class="stage-glow-core" aria-hidden="true"></div>
 
-    <!-- Instrument card: Transport → Step grid → Visualizer -->
-    <div class="instrument-card overflow-hidden rounded-3xl">
-      <app-transport-bar
-        (togglePlay)="onTogglePlay()"
-        (bpmDelta)="onBpmDelta($event)"
-        (clearPattern)="onClear()"
-        (kitToggle)="kitPanel.togglePanel()"
-      />
-      <app-grid
-        (stepToggle)="onToggleStep($event)"
-        (muteToggle)="pattern.toggleMute($event)"
-        (soloToggle)="pattern.toggleSolo($event)"
-        (volumeChange)="pattern.setVolume($event.trackIndex, $event.value)"
-        (pitchChange)="onPitch($event)"
-      />
-      <app-visualizer />
+    <!-- Scrolls sideways on narrow screens rather than squashing the pads. -->
+    <div class="mixer-scroller">
+      <section class="chassis mixer" aria-label="Mixer">
+        <span class="screw screw-tl" aria-hidden="true"></span>
+        <span class="screw screw-tr" aria-hidden="true"></span>
+        <span class="screw screw-bl" aria-hidden="true"></span>
+        <span class="screw screw-br" aria-hidden="true"></span>
+
+        <app-control-panel
+          (togglePlay)="onTogglePlay()"
+          (clearPattern)="onClear()"
+          (bpmChange)="transport.setBpm($event)"
+          (pitchChange)="onSelectionPitch($event)"
+        />
+
+        <app-presets-row (loadKit)="onLoadKit($event)" />
+
+        <app-grid
+          (stepToggle)="onToggleStep($event)"
+          (muteToggle)="pattern.toggleMute($event)"
+          (soloToggle)="pattern.toggleSolo($event)"
+          (volumeChange)="pattern.setVolume($event.trackIndex, $event.value)"
+          (pitchChange)="onPadPitch($event)"
+          (voiceChange)="onVoiceChange($event.trackIndex, $event.voice)"
+        />
+      </section>
     </div>
-
-    <!-- Footer note -->
-    <p class="mx-1 mt-[18px] font-mono text-[12.5px] leading-normal text-mono">
-      Open the Kit panel (left) to load a preset or build your own · hit Play · click steps to
-      program · your kit &amp; pattern are saved across refreshes.
-    </p>
   </div>
 </main>

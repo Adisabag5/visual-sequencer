@@ -24,7 +24,7 @@
     <button type="button" class="save-icon-btn" aria-label="Cancel" (click)="cancel()">✕</button>
   </span>
 } @else {
-  <button type="button" class="save-btn" [disabled]="beats.isSaving()" (click)="press()">
+  <button type="button" class="hw-btn save-btn" [disabled]="beats.isSaving()" (click)="press()">
     @if (beats.isSaving()) {
       Saving…
     } @else {
