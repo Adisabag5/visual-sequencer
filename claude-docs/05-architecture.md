@@ -1,7 +1,8 @@
-# Pulse — Architecture & Folder Structure
+# Beat It — Architecture & Folder Structure
 
 > Document 5 of 7. Where everything lives and how the layers relate.
-> Status: **Decided.** Last updated 2026-08-22 (added the API layer for accounts).
+> Status: **Decided.** Last updated 2026-12-01 (Beat It redesign: two routes, new
+> component tree — see "Beat It redesign" at the end; the layers do not change).
 
 ## Layering (the one rule that matters most)
 
@@ -139,3 +140,73 @@ straight into a PWA/Capacitor wrapper.
 
 Four layers, downward-only deps · Tone.js isolated in `audio/` · signal stores as
 single source of truth · feature-folder component structure · thin components.
+
+## Beat It redesign (decided 2026-12-01)
+
+The visual spec is `07-beat-it-design-handoff.md`. **The four layers and their rules do not
+change.** What changes is the UI layer's shape. Where this section disagrees with the
+folder structure and component tree above, this section wins; those are kept as the
+record of v1 until the build tasks land.
+
+### Routes
+
+| Path | Page | Notes |
+| --- | --- | --- |
+| `/` | Home — the mixer | Was the only page. |
+| `/beats` | Beats page | New. Replaces the Library panel. |
+| `/auth` | Sign in / sign up | Unchanged. |
+
+The header and footer live in the app shell (`app.html`), around `<router-outlet>`, so
+both pages share them.
+
+### Component tree (target)
+
+```
+App (shell)
+├─ AppHeader          logo placeholder · "Beat It" · nav (Home / Beats) · UserMenu
+├─ <router-outlet>
+│  ├─ SequencerPage (/)
+│  │  └─ Mixer                     chassis + underglow
+│  │     ├─ ControlPanel          Transport · Tempo (display + Knob) · Step (pitch Knob)
+│  │     │                        · Beat (title + Save) · FX placeholder
+│  │     ├─ PresetsRow            preset buttons · Customize toggle
+│  │     └─ Grid
+│  │        └─ TrackRow ×8       M/S · name or VoicePicker · volume Knob · StepPad ×16
+│  └─ BeatsPage (/beats)
+│     └─ BeatRow ×n               preview · title/meta · pattern preview · Load · Delete
+└─ AppFooter
+```
+
+Shared: `Knob` and `UiButton` in `shared/`.
+
+### Folders (target)
+
+```
+src/app/
+├─ features/
+│  ├─ shell/        app-header/, user-menu/, app-footer/
+│  ├─ sequencer/    sequencer-page/, mixer/, control-panel/, presets-row/, grid/,
+│  │                track-row/, step-pad/, voice-picker/
+│  ├─ beats/        beats-page/, beat-row/
+│  └─ auth/         auth-page/ (session-button/ is replaced by shell/user-menu/)
+└─ shared/          knob/, ui-button/
+```
+
+Removed with their stores and specs: `kit-panel/`, `kit-card/`, `library-panel/`,
+`visualizer/`, `transport-bar/`, `step-orb/`, `state/kit-panel.store.ts`,
+`state/library-panel.store.ts`.
+
+### State this design adds
+
+- **Step selection** — which step the pitch knob acts on. Shared by the grid and the
+  control panel, so it belongs in a store (the `SelectionStore` planned above).
+- **Customize mode** on/off and which voice picker is open — UI state. Proposed: a
+  small store, so the presets row and the grid read the same value.
+- **Preview** on the Beats page — which beat is previewing. Needs an `AudioEngine` decision
+  first (below).
+
+### Decision pending: preview playback
+
+Today the engine holds one pattern (the Home pattern). Previewing a saved beat means
+playing a *different* pattern without changing the grid. That is a change to the
+`AudioEngine` contract, so it waits for Adi. Options are listed in 07 §10.
