@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { createTrack, tracksFromKit } from '../core/kit';
+import { tracksFromKit } from '../core/kit';
 import { DEFAULT_KIT_ID, getKit } from '../core/kits';
 import { KitId, Step, Track, VoiceId } from '../core/models';
 import { PatternSnapshot } from '../core/saved-state';
@@ -49,17 +49,11 @@ export class PatternStore {
 
   /**
    * Swap one track's voice, keeping its steps, volume, mute, and solo.
-   * Name/colors are re-derived from the voice (createTrack is the one place
-   * that derivation lives). Prototype parity: only a voice swap marks the
-   * kit custom — step/mute/solo/volume/clear edits keep the active kit.
+   * Prototype parity: only a voice swap marks the kit custom —
+   * step/mute/solo/volume/clear edits keep the active kit.
    */
   setVoice(trackIndex: number, voice: VoiceId): void {
-    this.updateTrack(trackIndex, (track) => ({
-      ...createTrack(voice, track.vol),
-      steps: track.steps,
-      muted: track.muted,
-      soloed: track.soloed,
-    }));
+    this.updateTrack(trackIndex, (track) => ({ ...track, voice }));
     this._activeKit.set(null);
   }
 

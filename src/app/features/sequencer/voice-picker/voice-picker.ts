@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Track, VoiceId } from '../../../core/models';
 import {
   CATEGORY_LABELS,
@@ -6,6 +6,7 @@ import {
   isVoiceId,
   VOICE_IDS,
   VOICE_LIBRARY,
+  voiceOf,
 } from '../../../core/voice-library';
 
 /** Voice-picker options for one category (rendered as an optgroup). */
@@ -43,6 +44,7 @@ export class VoicePicker {
   readonly voiceChange = output<VoiceId>();
 
   protected readonly voiceGroups = VOICE_GROUPS;
+  protected readonly voice = computed(() => voiceOf(this.track().voice));
 
   protected onChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;

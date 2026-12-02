@@ -50,6 +50,11 @@ export const VOICE_LIBRARY: Record<VoiceId, VoiceDef> = {
 /** All voice ids, in library order. */
 export const VOICE_IDS = Object.keys(VOICE_LIBRARY) as readonly VoiceId[];
 
+/** A voice's name and category, e.g. for a track: `voiceOf(track.voice).name`. */
+export function voiceOf(voice: VoiceId): VoiceDef {
+  return VOICE_LIBRARY[voice];
+}
+
 /** Validate an untrusted id (e.g. from a stale save). */
 export function isVoiceId(id: unknown): id is VoiceId {
   return typeof id === 'string' && id in VOICE_LIBRARY;

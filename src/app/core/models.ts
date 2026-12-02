@@ -49,14 +49,14 @@ export interface Step {
   pitch: number;
 }
 
-/** One instrument row: points at a voice; its 16 steps and per-track settings. */
+/**
+ * One instrument row: points at a voice; its 16 steps and per-track settings.
+ * Only what a person sets is held here — the display name and category come
+ * from the voice (voiceOf), so they can never disagree with it.
+ */
 export interface Track {
   /** The voice this track plays. */
   voice: VoiceId;
-  /** Display name — derived from the voice. Maintained by the store, never edited directly. */
-  name: string;
-  /** The voice's category — derived from the voice. */
-  category: Category;
   steps: Step[];
   /** Per-track level, 0…1. */
   vol: number;

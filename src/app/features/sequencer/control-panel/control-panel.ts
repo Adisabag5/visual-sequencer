@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, PITCH_RANGE } from '../../../core/constants';
+import { voiceOf } from '../../../core/voice-library';
 import { Knob } from '../../../shared/knob/knob';
 import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { PatternStore } from '../../../state/pattern.store';
@@ -47,7 +48,7 @@ export class ControlPanel {
     const step = track?.steps[ref.stepIndex];
     if (!track || !step) return null;
 
-    return { ...ref, name: track.name, pitch: step.pitch };
+    return { ...ref, name: voiceOf(track.voice).name, pitch: step.pitch };
   });
 
   protected readonly pitch = computed(() => this.selected()?.pitch ?? 0);
