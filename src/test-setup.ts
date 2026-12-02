@@ -5,7 +5,7 @@ import { installLocalStorageMock } from './app/testing/local-storage-mock';
  * Every test starts with an empty localStorage.
  *
  * Vitest shares one jsdom per worker, so without this a spec that writes
- * `pulse.state` leaves it there for whatever runs next in that worker — and
+ * `beatit.state` leaves it there for whatever runs next in that worker — and
  * PatternStore and TransportStore both read it in their constructors. The
  * symptom is a component spec failing on a value it never set, only sometimes,
  * depending on which file happened to run first. CI found exactly that:

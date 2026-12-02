@@ -1,7 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test';
 
 /** The localStorage key the app persists to (schema v2). */
-export const STORAGE_KEY = 'pulse.state';
+export const STORAGE_KEY = 'beatit.state';
 
 /** The slice of the persisted v2 schema the assertions read. */
 export interface SavedStateV2 {

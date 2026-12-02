@@ -15,9 +15,10 @@ to mobile later (PWA → Capacitor). Full spec in `claude-docs/01-overview.md`.
 
 **Redesign built (decided 2026-12-01, built 2026-12-02).** The product is named **Beat It**
 and the UI follows the mixer design in `claude-docs/07-beat-it-design-handoff.md`: the Kit
-panel, Library panel and visualizer are gone. Still open: the code keeps `pulse` as the
-project/package name and storage key (renaming the code is its own task), and Space Grotesk
-is not self-hosted yet (the UI font falls back to the system font until it is).
+panel, Library panel and visualizer are gone. The code is renamed too — package and Angular
+project `beat-it`, storage keys `beatit.*` (old `pulse.*` keys are still read once, so
+nobody loses a saved pattern). Test tooling keeps its old names (`PULSE_*` env vars, the
+`pulse_e2e` database).
 
 **Accounts (added 2026-08-22).** The app has a backend: `sequencer-server` (checked out
 locally at `~/DEV/nest-server`), a NestJS +
@@ -85,6 +86,17 @@ locally; the server is what lets a person keep named beats across devices.
   stylesheet files (component SCSS or `src/styles/`). Dynamic values cross into CSS
   only as CSS custom properties or classes set from the component class (host
   bindings / `[class.x]`); the rules that consume them live in the stylesheet.
+- **One screen, no scrolling, everything scales** (decided 2026-12-02). The app is one
+  frame zoomed to the window by `shared/viewport/viewport.ts`: sizes in stylesheets are
+  *design px* on a reference canvas (wide 900×700, portrait 390×760, short 1000×440), and
+  the zoom scales fonts, pads and spacing together. Of the arrangements that suit a
+  screen's shape, the one that shows largest wins, and the canvases are sized so switching
+  between them does not jump in size. Never add a page scroll or a fixed max-width; let
+  flexible parts (track rows, pads, the Beats list) fill the frame. Per-arrangement tweaks
+  go under `:host-context(.layout-portrait | .layout-short)`, never viewport media queries.
+  Anything inside a stretching row must scale with the row (track rows are size
+  containers — use `cqh`), or a short screen will make it spill. A list that can outgrow
+  the screen pages instead of scrolling. `e2e/layout.spec.ts` guards all of this.
 - Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
   mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
   glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.

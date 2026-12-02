@@ -1,4 +1,4 @@
-# Pulse — Tech Stack & Decisions
+# Beat It — Tech Stack & Decisions
 
 > Document 4 of 7. The concrete list of what we build with and why.
 > Status: **Decided.** Last updated 2026-06-30.
@@ -33,7 +33,7 @@ No backend in v1. Everything runs in the browser.
 
 ## State management: signals in services, no NgRx
 
-Pulse's state is small and local (one pattern, transport, UI selection). A
+Beat It's state is small and local (one pattern, transport, UI selection). A
 **signal-based store service** is the right size:
 
 - `PatternStore` — the 8×16 pattern, per-track settings, per-step pitch. Source of
@@ -56,7 +56,7 @@ reads from these stores; the UI binds to them.
 
 ## Styling: Tailwind CSS v4
 
-- Utility-first for fast, custom UI that matches the Pulse design.
+- Utility-first for fast, custom UI that matches the Beat It design.
 - **Design tokens** (CSS variables) for the pastel palette, track colors, glass
   blur, radii, and glow — defined once, used everywhere, so the look stays
   consistent and is easy to retheme.

@@ -134,7 +134,7 @@ describe('PatternStore', () => {
   it('hydrates voices and activeKit from a v2 saved state', () => {
     const tracks = savedTracksFromKit('club');
     localStorage.setItem(
-      'pulse.state',
+      'beatit.state',
       JSON.stringify({ version: 2, bpm: 120, activeKit: 'club', tracks }),
     );
     const store = TestBed.inject(PatternStore);
@@ -147,7 +147,7 @@ describe('PatternStore', () => {
     const tracks = savedTracksFromKit('musical8');
     tracks[0].voice = 'punch';
     localStorage.setItem(
-      'pulse.state',
+      'beatit.state',
       JSON.stringify({ version: 2, bpm: 120, activeKit: null, tracks }),
     );
     const store = TestBed.inject(PatternStore);
@@ -187,7 +187,7 @@ describe('PatternStore', () => {
 
   it('falls back to the default kit when the saved track count mismatches', () => {
     localStorage.setItem(
-      'pulse.state',
+      'beatit.state',
       JSON.stringify({
         version: 2,
         bpm: 118,

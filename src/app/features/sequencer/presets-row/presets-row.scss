@@ -1,6 +1,9 @@
 /* Presets row (07 §4.2). */
 :host {
+  --hw-btn-height: 38px;
+
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
@@ -30,4 +33,44 @@
   font-size: 14px;
   letter-spacing: 0;
   color: var(--color-ink);
+}
+
+/* Upright phones: one row, so the label goes and Customize shows its icon only. */
+:host-context(.layout-portrait) {
+  --hw-btn-height: 30px;
+  --hw-btn-pad: 8px;
+  --hw-btn-font: 11px;
+
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding: 0;
+
+  .presets-label,
+  .customize-text {
+    display: none;
+  }
+
+  .preset-btn,
+  .customize-btn {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .hw-led {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+:host-context(.layout-short) {
+  --hw-btn-height: 30px;
+  --hw-btn-pad: 10px;
+  --hw-btn-font: 12px;
+
+  gap: 8px;
+
+  .preset-btn,
+  .customize-btn {
+    font-size: 12px;
+  }
 }

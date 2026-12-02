@@ -44,9 +44,9 @@ Why this is the highest-leverage decision for fast, safe agent work:
 ## Folder structure
 
 ```
-pulse/
+beat-it/
 ├─ public/
-│  └─ fonts/              # self-hosted Fredoka + Space Mono (offline/PWA); no audio assets — voices are synthesized
+│  └─ fonts/              # self-hosted Space Grotesk + Space Mono (offline/PWA); no audio assets — voices are synthesized
 ├─ src/
 │  ├─ app/
 │  │  ├─ core/                      # framework-free domain
@@ -217,5 +217,8 @@ playback first, and leaving the Beats page stops the preview. (Adi to confirm �
 - The mixer markup lives in `SequencerPage`; there is no separate `Mixer` component.
 - New stores: `SelectionStore` (step selection), `CustomizeStore` (customize mode),
   `PreviewStore` (preview). `tracksFromSaved` is exported from `pattern.store.ts` for it.
+- `shared/viewport/viewport.ts` fits the app to the window: it picks the arrangement
+  (`wide` / `portrait` / `short`) and the zoom, which `App` puts on its host as a
+  `layout-*` class and the `--app-zoom` / `--frame-w` / `--frame-h` custom properties.
 - `ui-button` was removed; hardware buttons, LEDs and displays are global classes in
   `src/styles.css` (`.hw-btn`, `.hw-led`, `.lcd`, `.panel-label`, `.stage`, `.chassis`).

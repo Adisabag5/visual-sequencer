@@ -1,20 +1,30 @@
-/* The Beats page (07 §5). */
+/*
+ * The Beats page (07 §5). Fills the frame and never scrolls: a fixed number
+ * of rows per page (ROWS_PER_PAGE), paged with the controls at the bottom.
+ */
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 24px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 40px 24px;
-  box-sizing: border-box;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 24px 22px;
 }
 
 .heading {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .eyebrow {
@@ -27,8 +37,8 @@
 }
 
 .title {
-  margin: 6px 0 0;
-  font-size: 36px;
+  margin: 4px 0 0;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -40,14 +50,21 @@
 }
 
 .stage {
-  margin: 8px 0 32px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .list {
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  min-height: 0;
   padding: 8px;
+  overflow: hidden;
 }
 
 .note {
@@ -83,17 +100,23 @@
   cursor: pointer;
 }
 
+/* Confirmations float over the list, so they never push a row off the page. */
 .confirm {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 6px;
   padding: 14px 16px;
   border-radius: var(--radius-menu);
-  border: 1px solid var(--color-row-playing-edge);
+  border: 1px solid var(--color-neon);
   background: var(--color-row-playing);
+  box-shadow: var(--shadow-menu);
 }
 
 .confirm-text {
@@ -111,7 +134,65 @@
   color: var(--color-neon-soft);
 }
 
-.more-btn {
-  align-self: center;
-  margin: 8px 0;
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 6px;
+
+  --hw-btn-height: 36px;
+  --hw-btn-font: 18px;
+}
+
+.pager-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-dim);
+}
+
+:host-context(.layout-portrait) {
+  .page {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .list {
+    padding: 4px;
+  }
+
+  .note,
+  .confirm-text {
+    font-size: 13px;
+  }
+}
+
+:host-context(.layout-short) {
+  .page {
+    gap: 6px;
+    padding: 8px 14px;
+  }
+
+  .eyebrow {
+    display: none;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .pager {
+    --hw-btn-height: 30px;
+
+    padding-top: 2px;
+  }
 }

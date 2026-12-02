@@ -6,6 +6,7 @@ import { Beat } from '../../../api/api.types';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
 import { PreviewStore } from '../../../state/preview.store';
+import { fitScreen, Viewport } from '../../../shared/viewport/viewport';
 import { BeatsPage } from './beats-page';
 
 function beat(id: string, title: string): Beat {
@@ -27,8 +28,8 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     restore: vi.fn().mockResolvedValue(undefined),
   };
   const beats = {
-    beats: signal(opts.list ?? []),
-    total: signal(opts.list?.length ?? null),
+    beats: signal<Beat[]>(opts.list ?? []),
+    total: signal<number | null>(opts.list?.length ?? null),
     currentBeat: signal(null),
     isDirty: signal(opts.dirty ?? false),
     isListLoading: signal(false),
@@ -49,6 +50,8 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
       { provide: AuthStore, useValue: auth },
       { provide: BeatsStore, useValue: beats },
       { provide: PreviewStore, useValue: preview },
+      // a fixed laptop screen, so rows-per-page does not depend on the test window
+      { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },
     ],
   });
 
@@ -134,5 +137,56 @@ describe('BeatsPage', () => {
     fixture.destroy();
 
     expect(preview.stop).toHaveBeenCalled();
+  });
+
+  describe('paging instead of scrolling', () => {
+    const many = Array.from({ length: 7 }, (_, i) => beat(String(i + 1), `Beat ${i + 1}`));
+
+    it('shows one page of rows and says how many pages there are', async () => {
+      const { fixture, el } = setup({ signedIn: true, list: many });
+      await fixture.whenStable();
+
+      // a laptop screen gets the wide arrangement, which fits four rows
+      expect(el.querySelectorAll('app-beat-row').length).toBe(4);
+      expect(el.textContent).toContain('Page 1 of 2');
+    });
+
+    it('moves between pages', async () => {
+      const { fixture, el } = setup({ signedIn: true, list: many });
+      await fixture.whenStable();
+
+      (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(el.querySelectorAll('app-beat-row').length).toBe(3);
+      expect(el.textContent).toContain('Page 2 of 2');
+
+      (el.querySelector('button[aria-label="Previous page"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(el.textContent).toContain('Page 1 of 2');
+    });
+
+    it('fetches the next server page when the held rows run out', async () => {
+      const { fixture, el, beats } = setup({ signedIn: true, list: many.slice(0, 5) });
+      beats.total.set(7);
+      beats.hasNext.set(true);
+      beats.loadMore.mockImplementation(async () => {
+        beats.beats.set(many);
+        beats.hasNext.set(false);
+      });
+      await fixture.whenStable();
+
+      (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(beats.loadMore).toHaveBeenCalledTimes(1);
+      expect(el.querySelectorAll('app-beat-row').length).toBe(3);
+    });
+
+    it('has no pager when everything fits', async () => {
+      const { fixture, el } = setup({ signedIn: true, list: many.slice(0, 3) });
+      await fixture.whenStable();
+
+      expect(el.querySelector('nav[aria-label="Pages"]')).toBeNull();
+    });
   });
 });

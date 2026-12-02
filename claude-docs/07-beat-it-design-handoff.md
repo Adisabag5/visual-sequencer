@@ -267,9 +267,10 @@ Header (Beats active) → title block → list on the same underglow stage → f
 
 1. **Glossary + docs** — add the new terms (below) and update CLAUDE.md / 01 / 05 / 06 for
    the decisions in section 1. *(Done 2026-12-01.)*
-> **Status 2026-12-02:** tasks 2–12 are built, with two gaps: the Space Grotesk font file is
-> not self-hosted yet (task 2), and the code rename (`pulse` → Beat It in package name,
-> storage keys) was left for its own task. The `Mixer` component was not split out — the
+> **Status 2026-12-02:** tasks 2–12 are built. Follow-up the same day: Space Grotesk is
+> self-hosted, the code is renamed (package/project `beat-it`, storage keys `beatit.*` with a
+> read-once fallback to `pulse.*`), and the whole app scales to the screen in one view with
+> no scrolling — see §10.6. The `Mixer` component was not split out — the
 > mixer markup lives in `SequencerPage`. Answers chosen for §10 are recorded there.
 
 2. **Tokens + fonts** — new color tokens, Space Grotesk self-hosted, page background.
@@ -325,7 +326,18 @@ Each is easy to change — Adi to confirm or overrule.
 3. **Tempo knob behaviour.** *Knob only* (drag, scroll, arrows ±1, Page ±10, double-click
    resets to 118). The ± steppers are gone.
 4. **Logo, footer links and the display name** in the user menu are placeholders.
-5. **Rename scope:** "Beat It" in the UI only for now, or also the Angular project,
-   package name and server? (The project was just renamed to `pulse` in PR #18.)
-6. **Mobile:** the mixer scrolls sideways below ~1090px wide. A real phone layout is a
-   separate design pass.
+5. **Rename scope:** *Adi chose "app code only" (2026-12-02):* package, Angular project and
+   storage keys are `beat-it` / `beatit.*`; test tooling (`PULSE_*`, `pulse_e2e`) and the
+   server keep their names.
+6. **Mobile and every other screen:** *Adi chose (2026-12-02): everything bound to the
+   screen, one view, no scrolling either way.* The app frame is zoomed to the window
+   (`shared/viewport/viewport.ts`), so fonts, pads, knobs and spacing all scale together,
+   and the frame stretches to the screen's shape so the track rows and pads fill it. Three
+   arrangements: **wide** (aspect ≥ 1 — canvas 900×700), **portrait** (aspect < 1.3 —
+   390×760; each track on two lines, pads full width), **short** (aspect ≥ 1.5 and under
+   600 px tall, i.e. phones on their side — 1000×440; no footer, panel labels off). Where
+   several suit, the one that shows largest wins; the wide/portrait switch sits where both
+   give the same zoom (aspect ≈ 1.18), so resizing never jumps. Track rows scale their M/S,
+   name and knob with the row's height (container query units), so nothing spills. The
+   Beats page pages (4 / 4 / 3 rows) instead of scrolling. Swept 240 sizes from 320×320 to
+   2600×1500: clean everywhere at or above phone size (≈ 360×600, or 600×360 on its side).

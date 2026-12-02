@@ -1,10 +1,24 @@
-/* One track (07 §4.3). The column template is shared with the grid header. */
+/*
+ * One track (07 §4.3). Rows share the well's height equally. The pad size,
+ * pad gaps and row height all come from the well (grid.scss), so every row and
+ * the step numbers above them form one even matrix.
+ *
+ * The controls — M/S, name, volume knob — scale with the row height too, so a
+ * short screen shrinks them instead of letting them spill into the next row.
+ * Each arrangement sets the largest they may be.
+ */
 :host {
+  --control: min(30px, calc(var(--row-height) * 0.7));
+  --name-size: min(15px, calc(var(--row-height) * 0.4));
+  --knob-size-override: min(42px, calc(var(--row-height) * 0.88));
+
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: var(--mixer-columns);
-  gap: 18px;
+  justify-content: center;
+  gap: var(--column-gap);
   align-items: center;
-  padding: 7px 0;
+  min-height: 0;
   border-top: 1px solid var(--color-line);
 }
 
@@ -14,16 +28,16 @@
 }
 
 .ms-btn {
-  width: 34px;
-  height: 34px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--control) * 0.27);
   border: 1px solid var(--color-edge-strong);
   background: var(--key-bg);
   box-shadow: var(--shadow-key);
   color: var(--color-dim);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(var(--control) * 0.4);
   font-weight: 700;
   cursor: pointer;
 
@@ -46,8 +60,9 @@
 .track-name {
   margin: 0;
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--name-size);
   font-weight: 600;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-ink);
@@ -66,14 +81,71 @@
   color: var(--color-logo-edge);
 }
 
+/*
+ * No room for a second line under the name once a row is under 46px — which,
+ * with eight rows under a 24px header, is a well under 392px tall.
+ */
+@container (height < 392px) {
+  .track-category {
+    display: none;
+  }
+}
+
+/* The pad matrix: fixed-size pads and gaps from the well, centred in the row. */
 .pads {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, max-content);
+  justify-content: center;
+  gap: var(--group-gap);
 }
 
 .pad-group {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, var(--pad-size));
+  gap: var(--pad-gap);
+}
+
+/*
+ * Upright phones: M/S, name and volume on one control line, the 16 pads full
+ * width beneath. The line is 22px (the knob) + 3px gap — the well reserves
+ * exactly that (--control-line) when it sizes the pads.
+ */
+:host-context(.layout-portrait) {
+  --control: 20px;
+  --name-size: 12px;
+  --knob-size-override: 22px;
+
+  /* exactly the matrix's width, centred, so the control line shares its edges */
+  align-self: center;
+  width: var(--matrix-width);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center; /* control line and pads stay together, equal space above and below */
+  gap: 3px 8px;
+
+  .ms {
+    gap: 4px;
+  }
+
+  .track-category {
+    display: none;
+  }
+
+  .pads {
+    grid-column: 1 / -1;
+  }
+}
+
+:host-context(.layout-short) {
+  --control: min(24px, calc(var(--row-height) * 0.78));
+  --name-size: min(13px, calc(var(--row-height) * 0.54));
+  --knob-size-override: min(26px, calc(var(--row-height) * 0.86));
+
+  .ms {
+    gap: 4px;
+  }
+
+  .track-category {
+    display: none;
+  }
 }
