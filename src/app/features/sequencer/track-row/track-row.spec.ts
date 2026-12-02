@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { createKit } from '../../../core/kit';
+import { tracksFromKit } from '../../../core/kit';
+import { DEFAULT_KIT_ID, getKit } from '../../../core/kits';
 import { TrackRow } from './track-row';
 
 function render(inputs: Record<string, unknown> = {}) {
   const fixture = TestBed.createComponent(TrackRow);
-  fixture.componentRef.setInput('track', createKit()[0]);
+  fixture.componentRef.setInput('track', tracksFromKit(getKit(DEFAULT_KIT_ID))[0]);
   for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
   return fixture;
 }

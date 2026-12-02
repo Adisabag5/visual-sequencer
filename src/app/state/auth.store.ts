@@ -4,6 +4,7 @@ import { AccessTokenHolder } from '../api/access-token';
 import { ApiClient } from '../api/api.client';
 import { Account, AuthResponse, Credentials } from '../api/api.types';
 import { ApiError } from '../api/api.errors';
+import { messageFor } from './error-message';
 
 /**
  * `restoring` is the state on first paint, before the boot-time refresh has
@@ -106,7 +107,7 @@ export class AuthStore {
 
       return true;
     } catch (error) {
-      this._error.set(messageFor(error));
+      this._error.set(messageFor(error, AUTH_MESSAGES));
       this.reset();
 
       return false;
@@ -129,23 +130,12 @@ export class AuthStore {
 }
 
 /**
- * Turns a domain error into something worth showing a person. Sign-in reports a
- * deliberately vague failure — the server refuses to reveal whether an email
- * exists — so the UI must not invent a more specific message than it was given.
+ * Sign-in reports a deliberately vague failure — the server refuses to reveal
+ * whether an email exists — so the UI must not invent a more specific message.
  */
-function messageFor(error: unknown): string {
-  const apiError = error as ApiError | null;
-
-  switch (apiError?.kind) {
-    case 'offline':
-      return 'Cannot reach the server. Is it running?';
-    case 'unauthorized':
-      return 'Email or password is incorrect.';
-    case 'conflict':
-      return 'That email is already registered. Sign in instead.';
-    case 'invalid':
-      return apiError.detail ?? 'Check the details and try again.';
-    default:
-      return 'Something went wrong. Try again.';
-  }
-}
+const AUTH_MESSAGES = {
+  unauthorized: 'Email or password is incorrect.',
+  conflict: 'That email is already registered. Sign in instead.',
+  invalid: 'Check the details and try again.',
+  fallback: 'Something went wrong. Try again.',
+};

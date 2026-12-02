@@ -1,12 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api.client';
-import { ApiError } from '../api/api.errors';
 import { Beat, BeatData } from '../api/api.types';
 import { AuthStore } from './auth.store';
 import { PatternStore } from './pattern.store';
 import { SavedState, StorageService } from './storage.service';
 import { TransportStore } from './transport.store';
+import { messageFor } from './error-message';
 
 /** Where a save got to. The UI shows a confirmation on 'saved'. */
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -152,7 +152,7 @@ export class BeatsStore {
 
       return true;
     } catch (error) {
-      this._error.set(messageFor(error));
+      this._error.set(messageFor(error, BEAT_MESSAGES));
       this._status.set('error');
 
       return false;
@@ -190,7 +190,7 @@ export class BeatsStore {
       this._hasNext.set(result.meta.hasNext);
       this._listStatus.set('idle');
     } catch (error) {
-      this._listError.set(messageFor(error));
+      this._listError.set(messageFor(error, BEAT_MESSAGES));
       this._listStatus.set('error');
     }
   }
@@ -229,7 +229,7 @@ export class BeatsStore {
 
       return true;
     } catch (error) {
-      this._listError.set(messageFor(error));
+      this._listError.set(messageFor(error, BEAT_MESSAGES));
 
       return false;
     }
@@ -248,7 +248,7 @@ export class BeatsStore {
 
       return true;
     } catch (error) {
-      this._listError.set(messageFor(error));
+      this._listError.set(messageFor(error, BEAT_MESSAGES));
 
       return false;
     }
@@ -289,17 +289,8 @@ function dedupeById(beats: readonly Beat[]): Beat[] {
   return [...seen.values()];
 }
 
-function messageFor(error: unknown): string {
-  const apiError = error as ApiError | null;
-
-  switch (apiError?.kind) {
-    case 'offline':
-      return 'Cannot reach the server. Is it running?';
-    case 'unauthorized':
-      return 'Your session expired. Sign in and try again.';
-    case 'invalid':
-      return apiError.detail ?? 'The server refused that beat. Check the title.';
-    default:
-      return 'Could not save. Try again.';
-  }
-}
+const BEAT_MESSAGES = {
+  unauthorized: 'Your session expired. Sign in and try again.',
+  invalid: 'The server refused that beat. Check the title.',
+  fallback: 'Could not save. Try again.',
+};

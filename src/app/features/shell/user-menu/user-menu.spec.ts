@@ -7,6 +7,7 @@ import { AuthStore, SessionStatus } from '../../../state/auth.store';
 
 function setup(status: SessionStatus, signOut = vi.fn().mockResolvedValue(undefined)) {
   const auth = {
+    status: signal(status),
     isSignedIn: signal(status === 'signed-in'),
     isRestoring: signal(status === 'restoring'),
     account: signal(status === 'signed-in' ? { email: 'dj@example.com' } : null),

@@ -15,26 +15,6 @@ export interface AuthResponse {
   user: Account;
 }
 
-export interface Profile {
-  id: string;
-  userId: string;
-  username: string;
-  displayName: string;
-  bio: string | null;
-  avatarUrl: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Collection {
-  id: string;
-  userId: string;
-  name: string;
-  description: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
 /**
  * A beat's pattern payload, as the server sees it: it validates `version` and
  * the payload size, and stores the rest opaquely. Everything else travels along

@@ -7,9 +7,9 @@ import { SelectionStore } from '../../../state/selection.store';
 import { TransportStore } from '../../../state/transport.store';
 import { SaveControl } from '../save-control/save-control';
 
-/** "+3 st", "0 st", "−5 st". */
-export function formatPitch(pitch: number): string {
-  return `${pitch > 0 ? '+' : ''}${pitch} st`;
+/** "+3 st", "0 st", "-5 st" — or with another unit, e.g. "+3 semitones". */
+export function formatPitch(pitch: number, unit = 'st'): string {
+  return `${pitch > 0 ? '+' : ''}${pitch} ${unit}`;
 }
 
 /**
@@ -58,10 +58,7 @@ export class ControlPanel {
   protected readonly pitchReadout = computed(() =>
     this.selected() === null ? '' : formatPitch(this.pitch()),
   );
-  protected readonly pitchText = computed(() => {
-    const p = this.pitch();
-    return `${p > 0 ? '+' : ''}${p} semitones`;
-  });
+  protected readonly pitchText = computed(() => formatPitch(this.pitch(), 'semitones'));
 
   protected readonly selectionLabel = computed(() => {
     const selected = this.selected();
