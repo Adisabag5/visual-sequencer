@@ -1,8 +1,17 @@
 /*
- * One track (07 §4.3). Rows share the grid's height equally; the pads stretch
- * to fill their row, so they grow and shrink with the screen.
+ * One track (07 §4.3). Rows share the grid's height equally and the pads
+ * stretch to fill their row. The row is a size container, so its controls —
+ * M/S, name, volume knob — scale with the row's height and can never spill
+ * into the next one, however short the screen makes it. Each arrangement sets
+ * the largest they may be.
  */
 :host {
+  /* Largest sizes, as a share of the row's height (cqh). Overridden per arrangement. */
+  --control: min(30px, 70cqh);
+  --name-size: min(15px, 40cqh);
+  --knob-size-override: min(42px, 88cqh);
+
+  container-type: size;
   display: grid;
   flex: 1 1 0;
   grid-template-columns: var(--mixer-columns);
@@ -25,16 +34,16 @@ app-knob {
 }
 
 .ms-btn {
-  width: 30px;
-  height: 30px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--control) * 0.27);
   border: 1px solid var(--color-edge-strong);
   background: var(--key-bg);
   box-shadow: var(--shadow-key);
   color: var(--color-dim);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(var(--control) * 0.4);
   font-weight: 700;
   cursor: pointer;
 
@@ -57,8 +66,9 @@ app-knob {
 .track-name {
   margin: 0;
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--name-size);
   font-weight: 600;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-ink);
@@ -77,6 +87,13 @@ app-knob {
   color: var(--color-logo-edge);
 }
 
+/* No room for a second line under the name. */
+@container (height < 46px) {
+  .track-category {
+    display: none;
+  }
+}
+
 .pads {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -91,9 +108,14 @@ app-knob {
   min-height: 0;
 }
 
-/* Upright phones: M/S, name and volume on one line, the 16 pads full width beneath. */
+/*
+ * Upright phones: M/S, name and volume on one line, the 16 pads full width
+ * beneath. The control line gets about a third of the row.
+ */
 :host-context(.layout-portrait) {
-  --knob-size-override: 22px;
+  --control: min(20px, 32cqh);
+  --name-size: min(12px, 24cqh);
+  --knob-size-override: min(22px, 36cqh);
 
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto minmax(0, 1fr);
@@ -102,17 +124,6 @@ app-knob {
 
   .ms {
     gap: 4px;
-  }
-
-  .ms-btn {
-    width: 22px;
-    height: 20px;
-    border-radius: 5px;
-    font-size: 9px;
-  }
-
-  .track-name {
-    font-size: 12px;
   }
 
   .track-category {
@@ -130,24 +141,15 @@ app-knob {
 }
 
 :host-context(.layout-short) {
-  --knob-size-override: 26px;
+  --control: min(24px, 78cqh);
+  --name-size: min(13px, 54cqh);
+  --knob-size-override: min(26px, 86cqh);
 
   gap: 10px;
   padding: 2px 0;
 
   .ms {
     gap: 4px;
-  }
-
-  .ms-btn {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    font-size: 10px;
-  }
-
-  .track-name {
-    font-size: 13px;
   }
 
   .track-category {

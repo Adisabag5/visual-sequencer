@@ -1,13 +1,14 @@
 /*
- * The app is one frame that always fills the screen and never scrolls. The
- * frame is drawn in design px and zoomed to the screen (shared/viewport): the
- * zoom scales every font, pad and gap together, and the frame's own size in
- * design px is the screen's shape, so flexible parts fill whatever is left.
+ * The app is one frame that fills the screen and never scrolls.
+ *
+ * The host covers the layout viewport — the same box `Viewport` measures. The
+ * frame inside it is sized in design px and zoomed (shared/viewport): the zoom
+ * scales every font, pad and gap together, and the frame takes the screen's
+ * shape, so the flexible parts (track rows, pads, the Beats list) fill the rest.
  */
 :host {
-  display: block;
-  width: 100vw;
-  height: 100dvh;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
 }
 

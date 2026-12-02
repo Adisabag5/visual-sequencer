@@ -1,11 +1,16 @@
-/* The control panel (07 §4.1): a brushed-metal strip of sections. */
+/*
+ * The control panel (07 §4.1): a brushed-metal strip of sections, sized so the
+ * wide strip stays on one line down to the 900 design-px canvas.
+ */
 :host {
+  --knob-size-override: 46px;
+
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 14px;
-  padding: 12px 18px;
+  gap: 12px;
+  padding: 10px 14px;
   border-radius: var(--radius-panel);
   border: 1px solid var(--color-edge);
   background: var(--panel-bg);
@@ -15,14 +20,14 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-right: 18px;
+  gap: 8px;
+  padding-right: 12px;
   border-right: 1px solid var(--color-edge);
 }
 
 .section-beat {
   flex: 1;
-  min-width: 260px;
+  min-width: 180px;
 }
 
 .section-fx {
@@ -33,7 +38,7 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .panel-label-faint {
@@ -43,8 +48,8 @@
 .play-btn {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   padding: 0;
   border-radius: 14px;
   border: 1px solid var(--color-edge-strong);
@@ -68,15 +73,15 @@
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
-  min-width: 104px;
-  height: 60px;
+  min-width: 80px;
+  height: 52px;
   padding: 0 14px;
   box-sizing: border-box;
 }
 
 .bpm-value {
   font-family: var(--font-mono);
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1;
   color: var(--color-neon);
@@ -94,7 +99,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 130px;
+  max-width: 92px;
 }
 
 .step-name {
@@ -138,12 +143,16 @@
 }
 
 .fx-slot {
-  padding: 6px 10px;
+  --knob-size-override: 34px;
+
+  padding: 6px 8px;
   border-radius: var(--radius-control);
   border: 1px dashed var(--color-popover-edge);
 }
 
 .clear-btn {
+  --hw-btn-pad: 12px;
+
   text-transform: uppercase;
 }
 

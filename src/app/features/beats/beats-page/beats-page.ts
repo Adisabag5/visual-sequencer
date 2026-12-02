@@ -18,7 +18,7 @@ import { BeatRow } from '../beat-row/beat-row';
 import { BeatSummary, summarize } from '../beat-summary';
 
 /** Rows per page in each arrangement — chosen so a page fits without scrolling. */
-const ROWS_PER_PAGE: Record<LayoutName, number> = { wide: 5, portrait: 4, short: 3 };
+const ROWS_PER_PAGE: Record<LayoutName, number> = { wide: 4, portrait: 4, short: 3 };
 
 /**
  * The Beats page (glossary, 07 §5): an account's saved beats. Each can be

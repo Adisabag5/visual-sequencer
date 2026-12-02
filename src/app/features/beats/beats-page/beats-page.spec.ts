@@ -6,6 +6,7 @@ import { Beat } from '../../../api/api.types';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
 import { PreviewStore } from '../../../state/preview.store';
+import { fitScreen, Viewport } from '../../../shared/viewport/viewport';
 import { BeatsPage } from './beats-page';
 
 function beat(id: string, title: string): Beat {
@@ -49,6 +50,8 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
       { provide: AuthStore, useValue: auth },
       { provide: BeatsStore, useValue: beats },
       { provide: PreviewStore, useValue: preview },
+      // a fixed laptop screen, so rows-per-page does not depend on the test window
+      { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },
     ],
   });
 
@@ -143,8 +146,8 @@ describe('BeatsPage', () => {
       const { fixture, el } = setup({ signedIn: true, list: many });
       await fixture.whenStable();
 
-      // the test window is wide, which fits five rows
-      expect(el.querySelectorAll('app-beat-row').length).toBe(5);
+      // a laptop screen gets the wide arrangement, which fits four rows
+      expect(el.querySelectorAll('app-beat-row').length).toBe(4);
       expect(el.textContent).toContain('Page 1 of 2');
     });
 
@@ -154,7 +157,7 @@ describe('BeatsPage', () => {
 
       (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
       await fixture.whenStable();
-      expect(el.querySelectorAll('app-beat-row').length).toBe(2);
+      expect(el.querySelectorAll('app-beat-row').length).toBe(3);
       expect(el.textContent).toContain('Page 2 of 2');
 
       (el.querySelector('button[aria-label="Previous page"]') as HTMLButtonElement).click();
@@ -176,7 +179,7 @@ describe('BeatsPage', () => {
       await fixture.whenStable();
 
       expect(beats.loadMore).toHaveBeenCalledTimes(1);
-      expect(el.querySelectorAll('app-beat-row').length).toBe(2);
+      expect(el.querySelectorAll('app-beat-row').length).toBe(3);
     });
 
     it('has no pager when everything fits', async () => {

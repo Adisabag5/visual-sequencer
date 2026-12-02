@@ -1,81 +1,110 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
-/** Which arrangement fits the screen's shape. */
+/** Which arrangement the screen gets. */
 export type LayoutName = 'wide' | 'portrait' | 'short';
 
-/** The design-px canvas each arrangement is drawn for, and when it applies. */
+/** An arrangement: the canvas it is drawn on (design px) and the screens it suits. */
 interface LayoutSpec {
   name: LayoutName;
   width: number;
   height: number;
   /** Does this arrangement suit a screen of this aspect (width ÷ height) and height (CSS px)? */
-  fits: (aspect: number, screenHeight: number) => boolean;
+  suits: (aspect: number, screenHeight: number) => boolean;
 }
 
-/** Below this height (CSS px), a very wide screen is a phone on its side, not a monitor. */
+/** Below this height (CSS px) a very wide screen is a phone on its side, not a monitor. */
 const SHORT_SCREEN_HEIGHT = 600;
 
 /**
- * The three arrangements, checked in order. Every size in the stylesheets is a
- * design px on one of these canvases; the frame is zoomed so the canvas fills the
- * screen. Phones held upright get `portrait`; phones on their side (very wide
- * and under 600 px tall) get `short`; everything else — laptops, desktops,
- * ultrawide monitors, iPads in landscape — gets `wide`.
+ * The arrangements. Every size in the stylesheets is a design px on one of these
+ * canvases, and the app frame is zoomed so its canvas fills the screen.
+ *
+ * Where more than one suits a screen, the one that comes out largest wins (see
+ * `fitScreen`). The canvases are sized so that the switch between `portrait` and
+ * `wide` happens where both give the same zoom (aspect 900 ÷ 760 ≈ 1.18) — so
+ * narrowing a window or rotating a tablet changes the arrangement without the
+ * whole app suddenly jumping in size.
  */
 export const LAYOUTS: readonly LayoutSpec[] = [
-  { name: 'portrait', width: 390, height: 760, fits: (aspect) => aspect < 0.8 },
+  { name: 'wide', width: 900, height: 700, suits: (aspect) => aspect >= 1 },
+  { name: 'portrait', width: 390, height: 760, suits: (aspect) => aspect < 1.3 },
   {
     name: 'short',
     width: 1000,
-    height: 480,
-    fits: (aspect, screenHeight) => aspect >= 1.8 && screenHeight < SHORT_SCREEN_HEIGHT,
+    height: 440,
+    suits: (aspect, screenHeight) => aspect >= 1.5 && screenHeight < SHORT_SCREEN_HEIGHT,
   },
-  { name: 'wide', width: 1200, height: 700, fits: () => true },
 ];
 
-/** The frame for one screen size: arrangement, zoom, and the frame's size in design px. */
+/** How the app fits one screen: the arrangement, the zoom, and the frame in design px. */
 export interface Fit {
   layout: LayoutName;
   zoom: number;
-  /** Frame size in design px — at least the canvas, stretched to the screen's shape. */
+  /** Frame size in design px: at least the canvas, stretched to the screen's shape. */
   width: number;
   height: number;
 }
 
+/** The zoom that shows the whole of a canvas on a screen — the smaller of the two ratios. */
+function zoomFor(spec: LayoutSpec, screenWidth: number, screenHeight: number): number {
+  return Math.min(screenWidth / spec.width, screenHeight / spec.height);
+}
+
 /**
- * Fit the app to a screen. The zoom is the largest that still shows the whole
- * canvas, so nothing ever scrolls; the frame then stretches in the other
- * direction to fill the screen exactly, and flexible parts (pads, rows) take up
- * the slack.
+ * Fit the app to a screen: of the arrangements that suit its shape, the one that
+ * shows largest. The zoom never crops the canvas, so nothing ever scrolls; the
+ * frame then stretches the other way to fill the screen exactly, and the
+ * flexible parts (track rows, pads, the Beats list) take up the slack.
  */
 export function fitScreen(screenWidth: number, screenHeight: number): Fit {
-  const aspect = screenWidth / Math.max(screenHeight, 1);
-  const spec =
-    LAYOUTS.find((layout) => layout.fits(aspect, screenHeight)) ?? LAYOUTS[LAYOUTS.length - 1];
-  const zoom = Math.min(screenWidth / spec.width, screenHeight / spec.height);
+  const width = Math.max(screenWidth, 1);
+  const height = Math.max(screenHeight, 1);
+  const aspect = width / height;
 
-  return {
-    layout: spec.name,
-    zoom,
-    width: screenWidth / zoom,
-    height: screenHeight / zoom,
-  };
+  const candidates = LAYOUTS.filter((spec) => spec.suits(aspect, height));
+  // every screen suits at least one: wide covers aspect ≥ 1, portrait everything below 1.3
+  const best = candidates.reduce((a, b) =>
+    zoomFor(b, width, height) > zoomFor(a, width, height) ? b : a,
+  );
+  const zoom = zoomFor(best, width, height);
+
+  return { layout: best.name, zoom, width: width / zoom, height: height / zoom };
+}
+
+function sameFit(a: Fit, b: Fit): boolean {
+  return a.layout === b.layout && a.zoom === b.zoom && a.width === b.width && a.height === b.height;
 }
 
 /**
  * The screen as the layout sees it: which arrangement, and how far to zoom.
- * Recomputed on every resize and rotation. This is about the window, not the
- * music, so it lives with the shared UI rather than in a store.
+ * Recomputed whenever the window changes size — including rotation and a phone's
+ * browser bars sliding in and out. This is about the window, not the music, so it
+ * lives with the shared UI rather than in a store.
  */
 @Injectable({ providedIn: 'root' })
 export class Viewport {
-  private readonly _fit = signal<Fit>(fitScreen(window.innerWidth, window.innerHeight));
+  private readonly _fit = signal<Fit>(this.measure(), { equal: sameFit });
 
   readonly fit = this._fit.asReadonly();
 
   constructor() {
-    const update = () => this._fit.set(fitScreen(window.innerWidth, window.innerHeight));
+    const update = () => this._fit.set(this.measure());
+
+    // `resize` covers rotation in current browsers; `orientationchange` and the
+    // visual viewport catch the mobile cases where it arrives late or not at all.
     window.addEventListener('resize', update);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', update));
+    window.addEventListener('orientationchange', update);
+    window.visualViewport?.addEventListener('resize', update);
+
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      window.visualViewport?.removeEventListener('resize', update);
+    });
+  }
+
+  /** The layout viewport — the same box the app's fixed-position host covers. */
+  private measure(): Fit {
+    return fitScreen(window.innerWidth, window.innerHeight);
   }
 }

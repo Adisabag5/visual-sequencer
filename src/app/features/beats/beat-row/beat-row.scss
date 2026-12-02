@@ -1,10 +1,9 @@
-/* One saved beat (07 §5). Rows wrap on narrow screens. */
+/* One saved beat (07 §5): one line on wide and short screens, the title giving way first. */
 :host {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   padding: 10px 14px;
   border-radius: var(--radius-menu);
   border: 1px solid transparent;
@@ -45,7 +44,7 @@
 }
 
 .main {
-  flex: 1 1 220px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -120,7 +119,7 @@
 .facts {
   flex: none;
   display: flex;
-  gap: 24px;
+  gap: 18px;
   margin: 0;
 
   dd {
