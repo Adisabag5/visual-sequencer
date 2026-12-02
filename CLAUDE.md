@@ -36,13 +36,16 @@ locally; the server is what lets a person keep named beats across devices.
    (See `claude-docs/05-architecture.md`.)
 2. **Tone.js lives in exactly one place:** `src/app/audio/` (`tone-audio-engine.ts` and
    `voices.ts`). The rest of the app uses the `AudioEngine` contract only — an abstract
-   class that imports no Tone, bound to `ToneAudioEngine` once in `app.config.ts`.
+   class that imports no Tone, bound once in `app.config.ts` to `LazyAudioEngine`, which
+   fetches the Tone engine in its own chunk on first need (so signing in never downloads
+   it; never import `ToneAudioEngine` statically outside `audio/`).
    Watch the *import graph*, not just the rule: anything that imported the Tone class
    would pull `tone` into every test that touches it, and the specs that replace `tone`
    with fakes then fail at random depending on which file loads first. So stores inject
-   the contract, specs provide `testing/fake-audio-engine.ts`, and the playhead lives in
-   `audio/playhead.ts`, a holder that imports nothing but Angular — the same shape as
-   `api/access-token.ts`, and for the same reason.
+   the contract, store and component specs provide `testing/fake-audio-engine.ts`, and
+   the playhead lives in `audio/playhead.ts`, a holder that imports nothing but Angular —
+   the same shape as `api/access-token.ts`, and for the same reason. The one place a spec
+   may load Tone.js is the audio folder's own adapter spec (`tone-audio-engine.spec.ts`).
 3. **`HttpClient` lives in exactly one place:** `src/app/api/`. Components and stores
    never call it directly — they go through `ApiClient`. Same quarantine logic as Tone.js:
    one folder to change, and the whole server is trivially fakeable in tests.
@@ -128,8 +131,8 @@ locally; the server is what lets a person keep named beats across devices.
 - Include a schema `version` field for safe migrations. Restore on startup; fall
   back to an empty pattern.
 - The **server** stores a beat's pattern as that same versioned `SavedState` blob,
-  opaquely. `StorageService` remains the owner of that schema and its migrations — the
-  API just carries it.
+  opaquely. `core/saved-state.ts` owns that format and its migrations (`encodeSnapshot`
+  / `decodeSnapshot`); `StorageService` and the API just carry it.
 
 ## Session handling
 

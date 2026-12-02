@@ -24,7 +24,8 @@
 <div class="name-cell">
   @if (customize()) {
     <app-voice-picker
-      [track]="track()"
+      [voiceId]="track().voice"
+      [voice]="voice()"
       [trackNumber]="index() + 1"
       (voiceChange)="voiceChange.emit($event)"
     />

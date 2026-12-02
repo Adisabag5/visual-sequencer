@@ -110,19 +110,26 @@ describe('BeatListStore', () => {
     expect(h.store.error()).toContain('Cannot reach the server');
   });
 
-  it('renames in the list and on the current beat', async () => {
-    await h.current.save('Lo-fi');
+  it('renames in the list and reports the renamed beat', async () => {
     await h.store.refresh();
 
-    expect(await h.store.rename('7', '  Renamed  ')).toBe(true);
+    expect((await h.store.rename('7', '  Renamed  '))?.title).toBe('Renamed');
     // trimmed, because the server requires 1-100 characters
     expect(h.api.updateBeat).toHaveBeenCalledWith('7', { title: 'Renamed' });
     expect(h.store.beats()[0].title).toBe('Renamed');
-    expect(h.current.beat()?.title).toBe('Renamed');
+  });
+
+  it('reports a failed rename and says why', async () => {
+    await h.store.refresh();
+    h.api.updateBeat.mockReturnValue(throwError(() => ({ kind: 'offline' }) as ApiError));
+
+    expect(await h.store.rename('7', 'Renamed')).toBeNull();
+    expect(h.store.beats()[0].title).toBe('Lo-fi');
+    expect(h.store.error()).toContain('Cannot reach the server');
   });
 
   it('refuses a blank rename without calling the server', async () => {
-    expect(await h.store.rename('7', '   ')).toBe(false);
+    expect(await h.store.rename('7', '   ')).toBeNull();
     expect(h.api.updateBeat).not.toHaveBeenCalled();
   });
 
@@ -191,13 +198,12 @@ describe('BeatListStore', () => {
     expect(h.store.total()).toBe(0);
   });
 
-  it('detaches the current beat when it is the one deleted', async () => {
-    await h.current.save('Lo-fi');
+  it('keeps a beat the server would not delete', async () => {
+    await h.store.refresh();
+    h.api.deleteBeat.mockReturnValue(throwError(() => ({ kind: 'offline' }) as ApiError));
 
-    await h.store.remove('7');
-
-    // the grid is untouched, but the next save must create rather than patch a dead row
-    expect(h.current.beat()).toBeNull();
-    expect(h.current.needsTitle()).toBe(true);
+    expect(await h.store.remove('7')).toBe(false);
+    expect(h.store.beats()).toHaveLength(1);
+    expect(h.store.total()).toBe(1);
   });
 });

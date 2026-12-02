@@ -46,10 +46,19 @@ the one below it, never the reverse, and never skip the engine to touch Tone.js.
 
 `audio/audio-engine.ts` is an **abstract class** that imports nothing but core types:
 `unlock`, `loadPattern`, `setBpm`, `audition`, `play`, `stop`. `ToneAudioEngine`
-implements it and is bound once, in `app.config.ts`. The State layer depends on the
-contract only, so no store or component loads Tone.js — and no spec does either, which
-matters: specs that replace `tone` with fakes fail at random once another spec in the
-same worker has loaded the real one. Specs use `testing/fake-audio-engine.ts`.
+implements it. `app.config.ts` binds the contract once, to `LazyAudioEngine`, which
+fetches `ToneAudioEngine` — and Tone.js with it — in its own chunk the first time it is
+handed a pattern, so signing in never downloads Tone (details in `03-audio-engine.md`).
+
+The State layer depends on the contract only, so no store or component loads Tone.js,
+and neither do their specs: **store and component specs** provide
+`testing/fake-audio-engine.ts`. That matters because specs that replace `tone` with fakes
+(`voices.spec.ts`) fail at random once another spec in the same worker has loaded the
+real one. The audio layer's own specs are the exception, since testing the adapter is
+their job: `tone-audio-engine.spec.ts` loads the real `ToneAudioEngine` (and so Tone.js)
+to test its non-audio surface, and `lazy-audio-engine.spec.ts` hands over a fake class
+through the `LOAD_AUDIO_ENGINE` token so it never does. Keep any new spec that loads
+Tone.js inside `src/app/audio/`.
 
 The playhead lives in `audio/playhead.ts`, a holder that imports nothing but Angular. The
 engine writes it from inside the scheduled tick; everyone reads it as
@@ -66,13 +75,18 @@ the sequencer store holds the rules that tie them together:
 - Swapping a voice plays it once.
 - Previewing a beat stops Home playback; loading a beat stops the preview.
 - Saving refreshes the beat list (the confirmation shows its total).
+- Renaming the current beat shows the new title on the mixer; deleting it stops its
+  preview and lets go of it, so the next Save creates a new beat. The beat list only
+  reports what the server did; it knows nothing about the current beat.
 
 Because every change comes through here, the rules hold whoever makes the change — a
 click today, another person's edit in real-time collaboration later.
 
 What the engine holds is **computed, not tracked**: the beat being previewed if there
-is one, otherwise Home's pattern. An effect pushes it to the engine on every change, and
-playback calls the same push first so the first tick never plays a stale pattern.
+is one, otherwise Home's pattern. Two effects push it to the engine — the pattern and the
+tempo each on their own, so turning the tempo knob does not hand over the whole pattern
+again — and playback makes the same two pushes first, so the first tick never plays a
+stale pattern.
 Stopping a preview therefore puts Home's pattern back by itself. Auto-save is an effect
 here too (debounced in `StorageService`), so it runs whichever page is on screen.
 
@@ -90,6 +104,7 @@ src/
 │  │  └─ util.ts            clamps, the audibility rule
 │  ├─ audio/                AUDIO LAYER
 │  │  ├─ audio-engine.ts    the contract (no Tone)
+│  │  ├─ lazy-audio-engine.ts  the bound engine: fetches the Tone one on first need (no Tone)
 │  │  ├─ tone-audio-engine.ts  the scheduler, on Tone.js
 │  │  ├─ voices.ts          the 30 synthesized voices, on Tone.js
 │  │  ├─ playhead.ts        the playhead holder (no Tone)
@@ -169,7 +184,9 @@ an output upward just to call a store.
 2. `PatternStore` and `TransportStore` restore from `StorageService.restore()` — read
    and decoded once, so both see the same snapshot.
 3. Home's `SequencerPage` re-attaches the current beat once the session is known.
-4. First user gesture → `AudioEngine.unlock()` builds the graph and resumes the context.
+4. Home or the Beats page opens → the sequencer store hands the engine a pattern, and
+   `LazyAudioEngine` starts fetching the Tone.js chunk.
+5. First user gesture → `AudioEngine.unlock()` builds the graph and resumes the context.
 
 ## Conventions (full set in CLAUDE.md)
 
@@ -187,5 +204,6 @@ platform-agnostic and carry straight into a PWA/Capacitor wrapper.
 ## Locked decisions
 
 Four layers, downward-only deps · Tone.js and HttpClient each in one folder · the
-AudioEngine contract bound in app.config · signal stores as single source of truth ·
-every mixer action through the sequencer store · feature-folder component structure.
+AudioEngine contract bound in app.config, with Tone.js fetched on first need · signal
+stores as single source of truth · every mixer action through the sequencer store ·
+feature-folder component structure.
