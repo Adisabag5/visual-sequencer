@@ -1,8 +1,15 @@
 @import 'tailwindcss';
 
 /* ---------- Self-hosted fonts (public/fonts) ----------
-   Space Grotesk is not self-hosted yet: until its woff2 lands in public/fonts the
-   stack below falls back to the system UI font. Space Mono is already here. */
+   Space Grotesk: variable 300–700, Latin subset, from Google Fonts (SIL OFL). */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-variable.woff2') format('woff2');
+}
+
 @font-face {
   font-family: 'Space Mono';
   font-style: normal;
