@@ -117,8 +117,8 @@ locally; the server is what lets a person keep named beats across devices.
 - Include a schema `version` field for safe migrations. Restore on startup; fall
   back to an empty pattern.
 - The **server** stores a beat's pattern as that same versioned `SavedState` blob,
-  opaquely. `StorageService` remains the owner of that schema and its migrations — the
-  API just carries it.
+  opaquely. `core/saved-state.ts` owns that format and its migrations (`encodeSnapshot`
+  / `decodeSnapshot`); `StorageService` and the API just carry it.
 
 ## Session handling
 
