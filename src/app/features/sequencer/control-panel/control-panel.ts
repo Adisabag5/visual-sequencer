@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, PITCH_RANGE } from '../../../core/constants';
 import { Knob } from '../../../shared/knob/knob';
-import { BeatsStore } from '../../../state/beats.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { PatternStore } from '../../../state/pattern.store';
 import { SelectionStore } from '../../../state/selection.store';
 import { SequencerStore } from '../../../state/sequencer.store';
@@ -27,7 +27,7 @@ export function formatPitch(pitch: number, unit = 'st'): string {
 })
 export class ControlPanel {
   protected readonly transport = inject(TransportStore);
-  protected readonly beats = inject(BeatsStore);
+  private readonly currentBeat = inject(CurrentBeatStore);
   private readonly pattern = inject(PatternStore);
   private readonly selection = inject(SelectionStore);
   protected readonly sequencer = inject(SequencerStore);
@@ -66,10 +66,10 @@ export class ControlPanel {
   protected readonly bpmText = computed(() => `${this.transport.bpm()} BPM`);
 
   /** What the BEAT display reads: the current beat's title, or that it is not saved yet. */
-  protected readonly beatTitle = computed(() => this.beats.currentBeat()?.title ?? 'Not saved yet');
+  protected readonly beatTitle = computed(() => this.currentBeat.beat()?.title ?? 'Not saved yet');
 
   /** Unsaved changes, shown only when there is a saved beat to differ from. */
   protected readonly edited = computed(
-    () => this.beats.currentBeat() !== null && this.beats.isDirty(),
+    () => this.currentBeat.beat() !== null && this.currentBeat.isDirty(),
   );
 }

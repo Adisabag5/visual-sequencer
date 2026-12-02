@@ -4,7 +4,8 @@ import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { Beat } from '../../../api/api.types';
 import { AuthStore } from '../../../state/auth.store';
-import { BeatsStore } from '../../../state/beats.store';
+import { BeatListStore } from '../../../state/beat-list.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { SequencerStore } from '../../../state/sequencer.store';
 import { fitScreen, Viewport } from '../../../shared/viewport/viewport';
 import { BeatsPage } from './beats-page';
@@ -30,13 +31,17 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
   const beats = {
     beats: signal<Beat[]>(opts.list ?? []),
     total: signal<number | null>(opts.list?.length ?? null),
-    currentBeat: signal(null),
+    beat: signal(null),
     isDirty: signal(opts.dirty ?? false),
-    isListLoading: signal(false),
-    listError: signal(null),
+    isLoading: signal(false),
+    error: signal(null),
     hasNext: signal(false),
     refresh: vi.fn().mockResolvedValue(undefined),
     loadMore: vi.fn(),
+    // the real one fetches pages until it holds enough rows
+    ensureLoaded: vi.fn(async (count: number) => {
+      while (beats.beats().length < count && beats.hasNext()) await beats.loadMore();
+    }),
     load: vi.fn().mockReturnValue(true),
     remove: vi.fn().mockResolvedValue(true),
     rename: vi.fn(),
@@ -53,7 +58,9 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     providers: [
       provideRouter([]),
       { provide: AuthStore, useValue: auth },
-      { provide: BeatsStore, useValue: beats },
+      // one fake plays both: the list, and the current beat it marks as active
+      { provide: BeatListStore, useValue: beats },
+      { provide: CurrentBeatStore, useValue: beats },
       { provide: SequencerStore, useValue: sequencer },
       // a fixed laptop screen, so rows-per-page does not depend on the test window
       { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },

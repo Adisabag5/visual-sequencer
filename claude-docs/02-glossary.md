@@ -64,6 +64,7 @@ account side; the server (`sequencer-server`) uses the same names for its entiti
 | **Beat** | A **pattern** saved under a title and owned by an account. The pattern is the data; the beat is the saved, named thing. | song, project, track (a track is one instrument row) |
 | **Collection** | A named group of a user's beats. A beat belongs to at most one. | folder, playlist, album, set |
 | **Current beat** | The beat this session is editing: the one a later Save updates instead of creating a new row. Unset until the first save, and cleared by Clear or loading a kit. | active beat, open beat, draft |
+| **Beat list** | The signed-in account's saved beats, as held for the Beats page — fetched a server page at a time (`BeatListStore`). | library, my beats, collection (that is a group of beats) |
 | **Beats page** | The `/beats` page listing an account's saved beats. Replaces the Library panel. | library, my beats, gallery, browser, beats panel |
 | **Load** (a beat) | Replace the grid with a saved beat's pattern, making it the current beat, and go to the Home page. | open, restore, import, select |
 | **Preview** (a beat) | Play a saved beat on the Beats page without loading it. Does not touch the grid or the current beat. | play (alone, in code), audition, listen |

@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 import { ApiClient } from '../api/api.client';
 import { Beat } from '../api/api.types';
 import { ApiError } from '../api/api.errors';
-import { BeatsStore } from './beats.store';
+import { CurrentBeatStore } from './current-beat.store';
 import { AuthStore, SessionStatus } from './auth.store';
 import { PatternStore } from './pattern.store';
 import { TransportStore } from './transport.store';
@@ -72,7 +72,7 @@ function setup({ keepStorage = false, status: initial = 'signed-in' as SessionSt
     ],
   });
 
-  const store = TestBed.inject(BeatsStore);
+  const store = TestBed.inject(CurrentBeatStore);
   const pattern = TestBed.inject(PatternStore);
   const transport = TestBed.inject(TransportStore);
   const storage = TestBed.inject(StorageService);
@@ -84,7 +84,7 @@ function setup({ keepStorage = false, status: initial = 'signed-in' as SessionSt
   return { api, auth, store, pattern, transport, storage, savedBlob, status };
 }
 
-describe('BeatsStore', () => {
+describe('CurrentBeatStore', () => {
   let h: ReturnType<typeof setup>;
 
   beforeEach(() => {
@@ -161,7 +161,7 @@ describe('BeatsStore', () => {
       expect(h.store.load(beat({ id: '9', data: saved }))).toBe(true);
       expect(h.transport.bpm()).toBe(96);
       expect(h.pattern.tracks()[0].steps[3].on).toBe(true);
-      expect(h.store.currentBeat()?.id).toBe('9');
+      expect(h.store.beat()?.id).toBe('9');
       // the loaded beat is now the current one, so the next save patches it
       expect(h.store.needsTitle()).toBe(false);
       expect(h.store.isDirty()).toBe(false);
@@ -172,7 +172,7 @@ describe('BeatsStore', () => {
 
       expect(h.store.load(beat({ data: { version: 99 } }))).toBe(false);
       expect(h.pattern.tracks()).toBe(before);
-      expect(h.store.currentBeat()).toBeNull();
+      expect(h.store.beat()).toBeNull();
       expect(h.store.error()).toContain('could not be read');
     });
   });
@@ -190,7 +190,7 @@ describe('BeatsStore', () => {
 
       // without this, the next save would POST a near-identical second beat
       expect(reloaded.api.getBeat).toHaveBeenCalledWith('7');
-      expect(reloaded.store.currentBeat()?.id).toBe('7');
+      expect(reloaded.store.beat()?.id).toBe('7');
       expect(reloaded.store.needsTitle()).toBe(false);
     });
 
@@ -215,7 +215,7 @@ describe('BeatsStore', () => {
       await reloaded.store.syncWithSession();
 
       // a stale pointer would make the next save patch a row that is not ours
-      expect(reloaded.store.currentBeat()).toBeNull();
+      expect(reloaded.store.beat()).toBeNull();
       expect(reloaded.storage.recallBeat()).toBeNull();
       expect(reloaded.store.needsTitle()).toBe(true);
     });
@@ -244,13 +244,13 @@ describe('BeatsStore', () => {
   describe('signing out', () => {
     it('detaches the beat without anything having to clear it', async () => {
       await h.store.save('Lo-fi');
-      expect(h.store.currentBeat()).not.toBeNull();
+      expect(h.store.beat()).not.toBeNull();
 
       h.status.set('signed-out');
 
       // derived, not reset: no effect writes state in response to the session
       // ending, so the header cannot be left showing a beat nobody owns
-      expect(h.store.currentBeat()).toBeNull();
+      expect(h.store.beat()).toBeNull();
       expect(h.store.needsTitle()).toBe(true);
     });
 
@@ -263,98 +263,7 @@ describe('BeatsStore', () => {
 
       // the beat is attached again for the same session — the dangerous case is
       // a DIFFERENT account, which syncWithSession catches via the fetch
-      expect(h.store.currentBeat()?.id).toBe('7');
-    });
-  });
-
-  describe('the library', () => {
-    it('fetches the first page', async () => {
-      await h.store.refresh();
-
-      expect(h.store.beats()).toHaveLength(1);
-      expect(h.store.total()).toBe(1);
-      expect(h.store.hasNext()).toBe(false);
-    });
-
-    it('reports a listing failure without throwing', async () => {
-      h.api.listBeats.mockReturnValue(throwError(() => ({ kind: 'offline' }) as ApiError));
-
-      await h.store.refresh();
-
-      expect(h.store.listStatus()).toBe('error');
-      expect(h.store.listError()).toContain('Cannot reach the server');
-    });
-
-    it('renames in the list and on the current beat', async () => {
-      await h.store.save('Lo-fi');
-      await h.store.refresh();
-
-      expect(await h.store.rename('7', '  Renamed  ')).toBe(true);
-      // trimmed, because the server requires 1-100 characters
-      expect(h.api.updateBeat).toHaveBeenCalledWith('7', { title: 'Renamed' });
-      expect(h.store.beats()[0].title).toBe('Renamed');
-      expect(h.store.currentBeat()?.title).toBe('Renamed');
-    });
-
-    it('refuses a blank rename without calling the server', async () => {
-      expect(await h.store.rename('7', '   ')).toBe(false);
-      expect(h.api.updateBeat).not.toHaveBeenCalled();
-    });
-
-    it('appends the next page and remembers where it is', async () => {
-      h.api.listBeats.mockReturnValueOnce(
-        of(page([beat({ id: '1' })], { hasNext: true, total: 2 })),
-      );
-      await h.store.refresh();
-
-      h.api.listBeats.mockReturnValueOnce(of(page([beat({ id: '2' })], { page: 2, total: 2 })));
-      await h.store.loadMore();
-
-      expect(h.api.listBeats).toHaveBeenLastCalledWith(2);
-      expect(h.store.beats().map((b) => b.id)).toEqual(['1', '2']);
-      expect(h.store.hasNext()).toBe(false);
-    });
-
-    it('does not repeat a row that offset pagination shifted onto both pages', async () => {
-      h.api.listBeats.mockReturnValueOnce(
-        of(page([beat({ id: '1' })], { hasNext: true, total: 2 })),
-      );
-      await h.store.refresh();
-
-      // a beat saved between the two requests pushes row 1 onto page 2 as well
-      h.api.listBeats.mockReturnValueOnce(
-        of(page([beat({ id: '1' }), beat({ id: '2' })], { page: 2, total: 2 })),
-      );
-      await h.store.loadMore();
-
-      expect(h.store.beats().map((b) => b.id)).toEqual(['1', '2']);
-    });
-
-    it('will not ask for more when there is no next page', async () => {
-      await h.store.refresh();
-      h.api.listBeats.mockClear();
-
-      await h.store.loadMore();
-
-      expect(h.api.listBeats).not.toHaveBeenCalled();
-    });
-
-    it('drops a deleted beat from the list', async () => {
-      await h.store.refresh();
-
-      expect(await h.store.remove('7')).toBe(true);
-      expect(h.store.beats()).toHaveLength(0);
-      expect(h.store.total()).toBe(0);
-    });
-
-    it('detaches the current beat when it is the one deleted', async () => {
-      await h.store.save('Lo-fi');
-
-      await h.store.remove('7');
-
-      // the grid is untouched, but the next save must create rather than patch a dead row
-      expect(h.store.currentBeat()).toBeNull();
-      expect(h.store.needsTitle()).toBe(true);
+      expect(h.store.beat()?.id).toBe('7');
     });
   });
 });

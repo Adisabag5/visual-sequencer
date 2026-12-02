@@ -4,7 +4,8 @@ import { AudioEngine } from '../audio/audio-engine';
 import { KitId, VoiceId } from '../core/models';
 import { decodeSnapshot, PatternSnapshot } from '../core/saved-state';
 import { isTrackAudible } from '../core/util';
-import { BeatsStore } from './beats.store';
+import { BeatListStore } from './beat-list.store';
+import { CurrentBeatStore } from './current-beat.store';
 import { PatternStore } from './pattern.store';
 import { SelectionStore } from './selection.store';
 import { StorageService } from './storage.service';
@@ -37,7 +38,8 @@ export class SequencerStore {
   private readonly pattern = inject(PatternStore);
   private readonly transport = inject(TransportStore);
   private readonly selection = inject(SelectionStore);
-  private readonly beats = inject(BeatsStore);
+  private readonly currentBeat = inject(CurrentBeatStore);
+  private readonly beatList = inject(BeatListStore);
   private readonly storage = inject(StorageService);
 
   private readonly _preview = signal<Preview | null>(null);
@@ -88,13 +90,13 @@ export class SequencerStore {
   /** Clearing means "I am starting something else": the next Save creates a new beat. */
   clear(): void {
     this.pattern.clear();
-    this.beats.reset();
+    this.currentBeat.reset();
   }
 
   /** A kit replaces the whole pattern, so the next Save starts a new beat too. */
   loadKit(id: KitId): void {
     this.pattern.loadKit(id);
-    this.beats.reset();
+    this.currentBeat.reset();
   }
 
   /** Swap one track's voice and play it once, so the person hears what they picked. */
@@ -137,11 +139,22 @@ export class SequencerStore {
 
   // ---- saved beats -------------------------------------------------------------
 
+  /**
+   * Save the grid as the current beat — creating it the first time, with this
+   * title — then refresh the beat list, whose total the confirmation shows.
+   */
+  async save(title?: string): Promise<boolean> {
+    const saved = await this.currentBeat.save(title);
+    if (saved) void this.beatList.refresh();
+
+    return saved;
+  }
+
   /** Put a saved beat on the grid (glossary: load). Returns false if it cannot be read. */
   loadBeat(beat: Beat): boolean {
     this.stopPreview();
 
-    return this.beats.load(beat);
+    return this.currentBeat.load(beat);
   }
 
   /**

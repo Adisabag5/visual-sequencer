@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { BeatsStore } from '../../../state/beats.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { ControlPanel } from '../control-panel/control-panel';
 import { Grid } from '../grid/grid';
 import { PresetsRow } from '../presets-row/presets-row';
@@ -21,6 +21,6 @@ export class SequencerPage {
     // whether anyone is signed in. Here rather than in the store's constructor
     // because this is the page that displays it, and it is rebuilt on every
     // navigation to '/' — including the one straight after signing in.
-    void inject(BeatsStore).syncWithSession();
+    void inject(CurrentBeatStore).syncWithSession();
   }
 }

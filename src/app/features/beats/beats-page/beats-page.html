@@ -4,8 +4,8 @@
       <p class="eyebrow">Saved beats</p>
       <h1 class="title">Your beats</h1>
     </div>
-    @if (auth.isSignedIn() && beats.total() !== null) {
-      <span class="count">{{ beats.total() }} saved</span>
+    @if (auth.isSignedIn() && beatList.total() !== null) {
+      <span class="count">{{ beatList.total() }} saved</span>
     }
   </div>
 
@@ -49,11 +49,11 @@
           </div>
         }
 
-        @if (beats.listError(); as error) {
+        @if (beatList.error(); as error) {
           <p class="note note-error" role="alert">{{ error }}</p>
         }
 
-        @if (beats.beats().length === 0 && !beats.isListLoading() && !beats.listError()) {
+        @if (beatList.beats().length === 0 && !beatList.isLoading() && !beatList.error()) {
           <p class="note">Nothing saved yet. Build a pattern on Home and hit Save.</p>
         }
 
@@ -61,7 +61,7 @@
           <app-beat-row
             [beat]="beat"
             [summary]="summaryOf(beat)"
-            [active]="beats.currentBeat()?.id === beat.id"
+            [active]="currentBeat.beat()?.id === beat.id"
             [previewing]="sequencer.previewing() === beat.id"
             [playheadStep]="transport.currentStep()"
             (preview)="onPreview(beat)"
@@ -71,7 +71,7 @@
           />
         }
 
-        @if (beats.isListLoading()) {
+        @if (beatList.isLoading()) {
           <p class="note">Loading…</p>
         }
 
@@ -91,7 +91,7 @@
               type="button"
               class="hw-btn"
               aria-label="Next page"
-              [disabled]="page() >= pageCount() - 1 || beats.isListLoading()"
+              [disabled]="page() >= pageCount() - 1 || beatList.isLoading()"
               (click)="nextPage()"
             >
               ›

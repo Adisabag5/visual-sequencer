@@ -11,7 +11,8 @@ import { Beat } from '../../../api/api.types';
 import { decodeSnapshot } from '../../../core/saved-state';
 import { LayoutName, Viewport } from '../../../shared/viewport/viewport';
 import { AuthStore } from '../../../state/auth.store';
-import { BeatsStore } from '../../../state/beats.store';
+import { BeatListStore } from '../../../state/beat-list.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { SequencerStore } from '../../../state/sequencer.store';
 import { TransportStore } from '../../../state/transport.store';
 import { BeatRow } from '../beat-row/beat-row';
@@ -35,7 +36,8 @@ const ROWS_PER_PAGE: Record<LayoutName, number> = { wide: 4, portrait: 4, short:
 })
 export class BeatsPage {
   protected readonly auth = inject(AuthStore);
-  protected readonly beats = inject(BeatsStore);
+  protected readonly beatList = inject(BeatListStore);
+  protected readonly currentBeat = inject(CurrentBeatStore);
   protected readonly sequencer = inject(SequencerStore);
   protected readonly transport = inject(TransportStore);
   private readonly router = inject(Router);
@@ -48,7 +50,7 @@ export class BeatsPage {
   protected readonly pageSize = computed(() => ROWS_PER_PAGE[this.viewport.fit().layout]);
 
   protected readonly pageCount = computed(() => {
-    const total = this.beats.total() ?? this.beats.beats().length;
+    const total = this.beatList.total() ?? this.beatList.beats().length;
     return Math.max(1, Math.ceil(total / this.pageSize()));
   });
 
@@ -58,7 +60,7 @@ export class BeatsPage {
   /** The rows on screen — the page never scrolls, it pages. */
   protected readonly visible = computed(() => {
     const start = this.page() * this.pageSize();
-    return this.beats.beats().slice(start, start + this.pageSize());
+    return this.beatList.beats().slice(start, start + this.pageSize());
   });
 
   private readonly _pendingLoad = signal<Beat | null>(null);
@@ -70,7 +72,8 @@ export class BeatsPage {
   /** Each beat's summary, worked out once per listing rather than on every render. */
   protected readonly summaries = computed(() => {
     const map = new Map<string, BeatSummary | null>();
-    for (const beat of this.beats.beats()) map.set(beat.id, summarize(decodeSnapshot(beat.data)));
+    for (const beat of this.beatList.beats())
+      map.set(beat.id, summarize(decodeSnapshot(beat.data)));
     return map;
   });
 
@@ -84,7 +87,7 @@ export class BeatsPage {
   /** Wait for the boot refresh to say who is signed in, then list their beats. */
   private async fetch(): Promise<void> {
     await this.auth.restore();
-    if (this.auth.isSignedIn()) await this.beats.refresh();
+    if (this.auth.isSignedIn()) await this.beatList.refresh();
   }
 
   protected summaryOf(beat: Beat): BeatSummary | null {
@@ -104,12 +107,7 @@ export class BeatsPage {
     const next = this.page() + 1;
     if (next >= this.pageCount()) return;
 
-    const needed = (next + 1) * this.pageSize();
-    while (this.beats.beats().length < needed && this.beats.hasNext()) {
-      const before = this.beats.beats().length;
-      await this.beats.loadMore();
-      if (this.beats.beats().length === before) break; // the fetch failed; stop asking
-    }
+    await this.beatList.ensureLoaded((next + 1) * this.pageSize());
     this._page.set(next);
   }
 
@@ -119,7 +117,7 @@ export class BeatsPage {
 
   /** Load straight away, or ask first when it would discard unsaved work. */
   protected onLoad(beat: Beat): void {
-    if (this.beats.isDirty()) {
+    if (this.currentBeat.isDirty()) {
       this._pendingLoad.set(beat);
       return;
     }
@@ -148,7 +146,7 @@ export class BeatsPage {
     if (!beat) return;
 
     if (this.sequencer.previewing() === beat.id) this.sequencer.stopPreview();
-    void this.beats.remove(beat.id);
+    void this.beatList.remove(beat.id);
   }
 
   protected cancelDelete(): void {
@@ -156,7 +154,7 @@ export class BeatsPage {
   }
 
   protected onRename(beat: Beat, title: string): void {
-    void this.beats.rename(beat.id, title);
+    void this.beatList.rename(beat.id, title);
   }
 
   /** Put the beat on the grid and go to Home, where it now is. */

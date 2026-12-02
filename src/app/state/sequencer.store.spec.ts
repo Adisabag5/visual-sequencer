@@ -8,7 +8,8 @@ import { tracksFromKit } from '../core/kit';
 import { getKit } from '../core/kits';
 import { encodeSnapshot } from '../core/saved-state';
 import { FakeAudioEngine, provideFakeAudioEngine } from '../testing/fake-audio-engine';
-import { BeatsStore } from './beats.store';
+import { BeatListStore } from './beat-list.store';
+import { CurrentBeatStore } from './current-beat.store';
 import { PatternStore } from './pattern.store';
 import { SelectionStore } from './selection.store';
 import { SequencerStore } from './sequencer.store';
@@ -36,7 +37,8 @@ function setup() {
     pattern: TestBed.inject(PatternStore),
     transport: TestBed.inject(TransportStore),
     selection: TestBed.inject(SelectionStore),
-    beats: TestBed.inject(BeatsStore),
+    currentBeat: TestBed.inject(CurrentBeatStore),
+    beatList: TestBed.inject(BeatListStore),
     beat,
   };
 }
@@ -107,8 +109,8 @@ describe('SequencerStore', () => {
     });
 
     it('Clear and loading a kit both let go of the current beat', () => {
-      const { store, beats } = setup();
-      const reset = vi.spyOn(beats, 'reset');
+      const { store, currentBeat } = setup();
+      const reset = vi.spyOn(currentBeat, 'reset');
 
       store.clear();
       store.loadKit('lofi');
@@ -117,7 +119,7 @@ describe('SequencerStore', () => {
     });
   });
 
-  describe('preview', () => {
+  describe('saved beats: preview, save, load', () => {
     it('plays a saved beat at its own tempo, stopping Home playback first', async () => {
       const { store, engine, beat, transport } = setup();
       await store.togglePlay();
@@ -161,6 +163,25 @@ describe('SequencerStore', () => {
       expect(await store.preview(broken)).toBe(false);
       expect(engine.play).not.toHaveBeenCalled();
       expect(store.previewing()).toBeNull();
+    });
+
+    it('saving refreshes the beat list, whose total the confirmation shows', async () => {
+      const { store, currentBeat, beatList } = setup();
+      vi.spyOn(currentBeat, 'save').mockResolvedValue(true);
+      const refresh = vi.spyOn(beatList, 'refresh').mockResolvedValue();
+
+      expect(await store.save('Lo-fi')).toBe(true);
+      expect(currentBeat.save).toHaveBeenCalledWith('Lo-fi');
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it('a failed save leaves the list alone', async () => {
+      const { store, currentBeat, beatList } = setup();
+      vi.spyOn(currentBeat, 'save').mockResolvedValue(false);
+      const refresh = vi.spyOn(beatList, 'refresh');
+
+      expect(await store.save()).toBe(false);
+      expect(refresh).not.toHaveBeenCalled();
     });
 
     it('loading a beat stops its preview and puts it on the grid', async () => {
