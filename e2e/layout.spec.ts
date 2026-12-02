@@ -50,6 +50,24 @@ async function layoutProblems(page: Page): Promise<string[]> {
     const pads = [...document.querySelectorAll('app-step-pad button')].map(box);
     if (pads[0].height < 14) problems.push(`pads ${Math.round(pads[0].height)}px`);
     if (pads.some((p) => Math.abs(p.width - p.height) > 0.5)) problems.push('a pad is not square');
+    if (pads.some((p) => Math.abs(p.width - pads[0].width) > 0.5))
+      problems.push('pads differ in size');
+
+    // the step numbers sit over their columns
+    const ruler = [...document.querySelectorAll('.ruler-slot')].map(box);
+    const firstRow = pads.slice(0, 16);
+    if (
+      ruler.some(
+        (n, i) => Math.abs(n.left + n.width / 2 - (firstRow[i].left + firstRow[i].width / 2)) > 1,
+      )
+    )
+      problems.push('step numbers off their columns');
+
+    // the tracks sit centred in the well, equal space left and right
+    const well = box(document.querySelector('app-grid')!);
+    const start = box(document.querySelector('app-track-row .ms')!).left;
+    const end = firstRow[15].right;
+    if (Math.abs(start - well.left - (well.right - end)) > 1) problems.push('tracks off centre');
 
     return [...new Set(problems)];
   });
