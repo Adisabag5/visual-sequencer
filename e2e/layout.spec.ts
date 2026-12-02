@@ -13,6 +13,7 @@ const SIZES: readonly { name: string; width: number; height: number }[] = [
   { name: 'iPad upright', width: 768, height: 1024 },
   { name: 'iPad landscape', width: 1024, height: 768 },
   { name: 'square window', width: 1050, height: 900 },
+  { name: 'squat window', width: 1400, height: 560 },
   { name: 'laptop', width: 1366, height: 768 },
   { name: 'desktop', width: 1920, height: 1080 },
   { name: 'ultrawide', width: 3440, height: 1440 },
@@ -96,22 +97,48 @@ test.describe('one screen at every size', () => {
     await expect(page.locator('app-root')).toHaveClass(/layout-portrait/);
   });
 
+  /**
+   * The app's zoom after resizing the window, read from the custom property App
+   * sets — once the app has caught up with the new size (frame × zoom = window).
+   */
+  async function zoomAt(page: Page, width: number, height: number): Promise<number> {
+    await page.setViewportSize({ width, height });
+    const read = () =>
+      page.evaluate(() => {
+        const style = getComputedStyle(document.querySelector('app-root')!);
+        const zoom = Number(style.getPropertyValue('--app-zoom'));
+        const frame = parseFloat(style.getPropertyValue('--frame-h'));
+        return { zoom, settled: Math.abs(frame * zoom - innerHeight) < 1 };
+      });
+    await expect.poll(async () => (await read()).settled).toBe(true);
+    return (await read()).zoom;
+  }
+
   test('narrowing a window never jumps the size', async ({ page }) => {
     await openMixer(page);
-    const zoomAt = async (width: number) => {
-      await page.setViewportSize({ width, height: 900 });
-      return page.evaluate(() =>
-        Number(
-          getComputedStyle(document.querySelector('app-root')!).getPropertyValue('--app-zoom'),
-        ),
-      );
-    };
 
-    let previous = await zoomAt(1600);
+    let previous = await zoomAt(page, 1600, 900);
     for (let width = 1560; width >= 500; width -= 40) {
-      const zoom = await zoomAt(width);
+      const zoom = await zoomAt(page, width, 900);
       expect(zoom / previous).toBeGreaterThan(0.9);
       previous = zoom;
+    }
+  });
+
+  test('making a window taller or shorter never jumps the size', async ({ page }) => {
+    // across the short-layout cut-off at ~600px tall, in both directions
+    await openMixer(page);
+    const heights = Array.from({ length: 21 }, (_, i) => 500 + i * 10); // 500 … 700
+
+    for (const sweep of [heights, [...heights].reverse()]) {
+      let previous = await zoomAt(page, 1400, sweep[0]);
+      for (const height of sweep.slice(1)) {
+        const zoom = await zoomAt(page, 1400, height);
+        expect(zoom / previous).toBeGreaterThan(0.97);
+        expect(zoom / previous).toBeLessThan(1.03);
+        previous = zoom;
+      }
+      await expect.poll(() => layoutProblems(page)).toEqual([]);
     }
   });
 });

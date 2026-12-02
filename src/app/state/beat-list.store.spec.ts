@@ -158,7 +158,7 @@ describe('BeatListStore', () => {
       .mockReturnValueOnce(of(page([beat({ id: '2' })], { page: 2, hasNext: true, total: 3 })))
       .mockReturnValueOnce(of(page([beat({ id: '3' })], { page: 3, total: 3 })));
 
-    await h.store.ensureLoaded(10);
+    expect(await h.store.ensureLoaded(10)).toBe(true); // all there is
 
     expect(h.store.beats().map((b) => b.id)).toEqual(['1', '2', '3']);
     expect(h.api.listBeats).toHaveBeenCalledTimes(3);
@@ -169,7 +169,7 @@ describe('BeatListStore', () => {
     await h.store.refresh();
     h.api.listBeats.mockReturnValue(throwError(() => ({ kind: 'offline' }) as ApiError));
 
-    await h.store.ensureLoaded(10);
+    expect(await h.store.ensureLoaded(10)).toBe(false);
 
     expect(h.api.listBeats).toHaveBeenCalledTimes(2);
   });

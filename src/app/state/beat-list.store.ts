@@ -60,15 +60,21 @@ export class BeatListStore {
   }
 
   /**
-   * Hold at least `count` beats, fetching more pages as needed — or as many as
-   * there are. The Beats page shows a few rows at a time; the server sends 20.
+   * Hold the first `count` beats — or every beat there is, if there are fewer —
+   * fetching more pages as needed. The Beats page shows a few rows at a time;
+   * the server sends 20.
+   *
+   * Answers whether that range is now held, so a caller can wait for the rows
+   * before showing them. False means a fetch failed; `error` says why.
    */
-  async ensureLoaded(count: number): Promise<void> {
+  async ensureLoaded(count: number): Promise<boolean> {
     while (this._beats().length < count && this._hasNext()) {
       const before = this._beats().length;
       await this.loadMore();
-      if (this._beats().length === before) return; // the fetch failed; stop asking
+      if (this._beats().length === before) return false; // the fetch failed; stop asking
     }
+
+    return true;
   }
 
   async rename(id: string, title: string): Promise<boolean> {

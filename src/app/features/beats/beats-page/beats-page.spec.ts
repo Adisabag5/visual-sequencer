@@ -38,9 +38,14 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     hasNext: signal(false),
     refresh: vi.fn().mockResolvedValue(undefined),
     loadMore: vi.fn(),
-    // the real one fetches pages until it holds enough rows
+    // the real one fetches pages until it holds enough rows, and says if it got them
     ensureLoaded: vi.fn(async (count: number) => {
-      while (beats.beats().length < count && beats.hasNext()) await beats.loadMore();
+      while (beats.beats().length < count && beats.hasNext()) {
+        const before = beats.beats().length;
+        await beats.loadMore();
+        if (beats.beats().length === before) return false;
+      }
+      return true;
     }),
     load: vi.fn().mockReturnValue(true),
     remove: vi.fn().mockResolvedValue(true),
@@ -53,6 +58,8 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     loadBeat: vi.fn((beat: Beat) => beats.load(beat)),
   };
 
+  const screen = signal(fitScreen(1440, 900));
+
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -63,7 +70,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
       { provide: CurrentBeatStore, useValue: beats },
       { provide: SequencerStore, useValue: sequencer },
       // a fixed laptop screen, so rows-per-page does not depend on the test window
-      { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },
+      { provide: Viewport, useValue: { fit: screen } },
     ],
   });
 
@@ -74,7 +81,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
       HTMLButtonElement | undefined;
 
-  return { fixture, el, auth, beats, sequencer, navigate, button };
+  return { fixture, el, auth, beats, sequencer, navigate, button, screen };
 }
 
 describe('BeatsPage', () => {
@@ -193,6 +200,48 @@ describe('BeatsPage', () => {
 
       expect(beats.loadMore).toHaveBeenCalledTimes(1);
       expect(el.querySelectorAll('app-beat-row').length).toBe(3);
+    });
+
+    it('stays on the page when the next rows fail to arrive', async () => {
+      // the review's case: more beats on the server than held, and the fetch fails
+      const { fixture, el, beats } = setup({ signedIn: true, list: many.slice(0, 5) });
+      beats.total.set(7);
+      beats.hasNext.set(true);
+      beats.loadMore.mockResolvedValue(undefined); // nothing new arrives
+      await fixture.whenStable();
+
+      (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(el.textContent).toContain('Page 1 of 2');
+      expect(el.querySelectorAll('app-beat-row').length).toBe(4);
+    });
+
+    it('keeps the first beat on screen when a resize changes the rows per page', async () => {
+      // the review's case: 21 saved, the first 20 held
+      const twenty = Array.from({ length: 20 }, (_, i) => beat(String(i + 1), `Beat ${i + 1}`));
+      const { fixture, el, beats, screen } = setup({ signedIn: true, list: twenty });
+      beats.total.set(21);
+      beats.hasNext.set(true);
+      screen.set(fitScreen(844, 390)); // phone on its side: three rows a page
+      await fixture.whenStable();
+
+      for (let i = 0; i < 5; i++) {
+        (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+      }
+      expect(el.textContent).toContain('Page 6 of 7'); // Beats 16–18
+      expect(beats.loadMore).not.toHaveBeenCalled();
+
+      screen.set(fitScreen(1440, 900)); // four a page
+      await fixture.whenStable();
+
+      // page 6 of the wide cut would be Beat 21, which is not held: an empty page.
+      // Instead the page that holds Beat 16.
+      const titles = [...el.querySelectorAll('app-beat-row')].map((r) => r.textContent ?? '');
+      expect(titles).toHaveLength(4);
+      expect(titles.some((t) => t.includes('Beat 16'))).toBe(true);
+      expect(el.textContent).toContain('Page 4 of 6');
     });
 
     it('has no pager when everything fits', async () => {

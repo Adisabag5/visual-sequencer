@@ -43,8 +43,14 @@ export class BeatsPage {
   private readonly router = inject(Router);
   private readonly viewport = inject(Viewport);
 
-  /** 0-based page of the list on screen. */
-  private readonly _page = signal(0);
+  /**
+   * Where the reader is: the index of the first beat on screen, not a page
+   * number. Pages are cut differently in each arrangement (4 rows wide, 3
+   * short), so a page number would point at different beats — or past the rows
+   * held — after a resize or rotation. The first beat stays on screen instead.
+   * Only ever set to a row that is held.
+   */
+  private readonly _first = signal(0);
 
   /** How many rows fit without scrolling, per arrangement. */
   protected readonly pageSize = computed(() => ROWS_PER_PAGE[this.viewport.fit().layout]);
@@ -54,8 +60,15 @@ export class BeatsPage {
     return Math.max(1, Math.ceil(total / this.pageSize()));
   });
 
-  /** Clamped: a delete or a rotation can leave the old page past the end. */
-  protected readonly page = computed(() => Math.min(this._page(), this.pageCount() - 1));
+  /**
+   * The page holding the first beat on screen. A delete can leave that index
+   * past the end, so it is clamped to the last beat held — the page shown always
+   * starts on a row that is loaded.
+   */
+  protected readonly page = computed(() => {
+    const lastHeld = Math.max(0, this.beatList.beats().length - 1);
+    return Math.floor(Math.min(this._first(), lastHeld) / this.pageSize());
+  });
 
   /** The rows on screen — the page never scrolls, it pages. */
   protected readonly visible = computed(() => {
@@ -99,16 +112,19 @@ export class BeatsPage {
   }
 
   protected previousPage(): void {
-    this._page.set(Math.max(0, this.page() - 1));
+    this._first.set(Math.max(0, this.page() - 1) * this.pageSize());
   }
 
-  /** Next page, fetching more from the server first when the held rows run out. */
+  /**
+   * Next page, fetching more from the server first when the held rows run out.
+   * The page only turns once its rows are here: if the fetch fails, the reader
+   * stays where they are and the list's error says why.
+   */
   protected async nextPage(): Promise<void> {
-    const next = this.page() + 1;
-    if (next >= this.pageCount()) return;
+    const start = (this.page() + 1) * this.pageSize();
+    if (this.page() + 1 >= this.pageCount()) return;
 
-    await this.beatList.ensureLoaded((next + 1) * this.pageSize());
-    this._page.set(next);
+    if (await this.beatList.ensureLoaded(start + this.pageSize())) this._first.set(start);
   }
 
   protected onPreview(beat: Beat): void {
