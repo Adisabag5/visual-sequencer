@@ -1,224 +1,191 @@
 # Beat It — Architecture & Folder Structure
 
 > Document 5 of 7. Where everything lives and how the layers relate.
-> Status: **Decided.** Last updated 2026-12-01 (Beat It redesign: two routes, new
-> component tree — see "Beat It redesign" at the end; the layers do not change).
+> Status: **Decided.** Last updated 2026-12-02 (architecture refactor: the sequencer
+> store, the AudioEngine contract, the saved-state format in core, the two beat stores).
+> This file describes the code as it is; history lives in git and in the glossary's
+> retired terms.
 
 ## Layering (the one rule that matters most)
 
-Pulse has four layers. Dependencies flow **downward only** — an upper layer may use
+Beat It has four layers. Dependencies flow **downward only** — an upper layer may use
 the one below it, never the reverse, and never skip the engine to touch Tone.js.
 
 ```
-┌───────────────────────────────────────────────┐
-│  UI layer        components (grid, transport,  │  Angular standalone components
-│                  track, step, visualizer, auth)│  thin: render + emit, no logic
-├───────────────────────────────────────────────┤
-│  State layer     PatternStore, TransportStore, │  signals; single source of truth
-│                  SelectionStore, AuthStore     │  owns pattern data + persistence
-├───────────────────────┬───────────────────────┤
-│  Audio layer          │  API layer            │  two adapters to the outside world
-│  AudioEngine — the    │  ApiClient — the ONLY │  neither knows about the other
-│  ONLY file that       │  place HttpClient is  │
-│  imports Tone.js      │  imported             │
-├───────────────────────┴───────────────────────┤
-│  Core / domain   types, constants, kit defs   │  framework-free, pure TS
-└───────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│  UI layer     features/ + shared/ components          │  render store signals,
+│                                                       │  call store intents
+├──────────────────────────────────────────────────────┤
+│  State layer  SequencerStore (the way in for mixer    │  signals; single source
+│               actions) · PatternStore · Transport-    │  of truth; the rules
+│               Store · SelectionStore · CustomizeStore │  that tie stores together
+│               · CurrentBeatStore · BeatListStore ·    │
+│               AuthStore · StorageService              │
+├──────────────────────────┬───────────────────────────┤
+│  Audio layer             │  API layer                │  adapters to the outside;
+│  AudioEngine (contract)  │  ApiClient — the ONLY     │  neither imports the other
+│  ToneAudioEngine — with  │  place HttpClient is      │
+│  voices.ts, the ONLY     │  imported                 │
+│  code importing Tone.js  │                           │
+├──────────────────────────┴───────────────────────────┤
+│  Core         models, constants, kits, voice library, │  framework-free, pure TS
+│               saved-state format, utils               │
+└──────────────────────────────────────────────────────┘
 ```
 
-**The API layer (added 2026-08-22)** sits beside Audio, not above or below it: both are
-adapters to something outside the app, and neither may import the other. The same
-quarantine reasoning applies — Tone.js lives in exactly one folder so swapping audio libs
-is a one-file rewrite; `HttpClient` lives in exactly one folder so changing transport
-(or mocking the whole server in tests) is too. Components and stores never call
-`HttpClient` directly.
+- **UI never reaches past State.** Components read store signals and call store
+  methods. No component imports `audio/` or `api/` (types such as `Beat` excepted).
+- **Audio and API sit side by side**: both are adapters to something outside the app,
+  and neither may import the other. Tone.js lives in one folder so swapping audio libs is
+  a one-folder rewrite; `HttpClient` lives in one folder so changing transport (or
+  faking the whole server in tests) is too.
+- **Core is pure.** Anything that is just rules about the domain — the saved-state format
+  and its migrations, kit patterns, pitch clamping — lives here, with no Angular.
 
-Why this is the highest-leverage decision for fast, safe agent work:
+### The AudioEngine contract
 
-- **UI ↔ Audio are decoupled** — Claude Code can build the grid while the engine is
-  stubbed, or tune the engine without touching components.
-- **Tone.js is quarantined** in one file. Swapping audio libs = rewrite one file.
-- **Stores are the single source of truth** — components never hold canonical state,
-  so there's no "two places disagree" class of bug.
+`audio/audio-engine.ts` is an **abstract class** that imports nothing but core types:
+`unlock`, `loadPattern`, `setBpm`, `audition`, `play`, `stop`. `ToneAudioEngine`
+implements it and is bound once, in `app.config.ts`. The State layer depends on the
+contract only, so no store or component loads Tone.js — and no spec does either, which
+matters: specs that replace `tone` with fakes fail at random once another spec in the
+same worker has loaded the real one. Specs use `testing/fake-audio-engine.ts`.
+
+The playhead lives in `audio/playhead.ts`, a holder that imports nothing but Angular. The
+engine writes it from inside the scheduled tick; everyone reads it as
+`TransportStore.currentStep`.
+
+## The sequencer store
+
+`SequencerStore` is the one way in for everything a person does to the mixer, and the
+only thing that drives the audio engine. The other stores each hold their own state;
+the sequencer store holds the rules that tie them together:
+
+- Clear and loading a kit also forget the current beat.
+- Toggling a step also selects it and plays it; turning a pitch plays it.
+- Swapping a voice plays it once.
+- Previewing a beat stops Home playback; loading a beat stops the preview.
+- Saving refreshes the beat list (the confirmation shows its total).
+
+Because every change comes through here, the rules hold whoever makes the change — a
+click today, another person's edit in real-time collaboration later.
+
+What the engine holds is **computed, not tracked**: the beat being previewed if there
+is one, otherwise Home's pattern. An effect pushes it to the engine on every change, and
+playback calls the same push first so the first tick never plays a stale pattern.
+Stopping a preview therefore puts Home's pattern back by itself. Auto-save is an effect
+here too (debounced in `StorageService`), so it runs whichever page is on screen.
 
 ## Folder structure
 
 ```
-beat-it/
-├─ public/
-│  └─ fonts/              # self-hosted Space Grotesk + Space Mono (offline/PWA); no audio assets — voices are synthesized
-├─ src/
-│  ├─ app/
-│  │  ├─ core/                      # framework-free domain
-│  │  │  ├─ models/                 # Pattern, Track, Step, StepTrigger types
-│  │  │  ├─ constants.ts            # STEP_COUNT=16, TRACK_COUNT=8, DEFAULT_BPM=118
-│  │  │  └─ kit.ts                  # the 8-track kit definition (name, voice, colors, default vol)
-│  │  │
-│  │  ├─ audio/                     # AUDIO LAYER — only place Tone.js is imported
-│  │  │  ├─ audio-engine.ts         # AudioEngine service (the contract from Doc 3)
-│  │  │  ├─ audio-engine.spec.ts
-│  │  │  └─ pitch.util.ts           # semitones → playbackRate
-│  │  │
-│  │  ├─ state/                     # STATE LAYER — signals, single source of truth
-│  │  │  ├─ pattern.store.ts        # the 8×16 pattern + per-track/step settings
-│  │  │  ├─ transport.store.ts      # isPlaying, bpm, currentStep
-│  │  │  ├─ selection.store.ts      # selected step (drives the pitch knob)
-│  │  │  └─ storage.service.ts      # localStorage auto-save / restore (versioned)
-│  │  │
-│  │  ├─ features/                  # UI LAYER — the screen, composed of components
-│  │  │  └─ sequencer/
-│  │  │     ├─ sequencer-page.ts    # top-level layout, wires stores ↔ engine
-│  │  │     ├─ transport-bar/       # play, stop, clear, BPM stepper
-│  │  │     ├─ grid/                # the 8×16 grid container
-│  │  │     ├─ track-row/           # one track: label, color/mute, volume, 16 steps
-│  │  │     ├─ step-orb/            # a single step (on/off, pitch indicator)
-│  │  │     ├─ pitch-knob/          # the select-then-tweak knob
-│  │  │     └─ visualizer/          # Canvas 2D particle field + spectrum bar
-│  │  │
-│  │  ├─ shared/                    # reusable UI bits (knob, button) + Tailwind tokens
-│  │  └─ app.ts                     # root standalone component
-│  ├─ styles/                       # Tailwind entry + design tokens (CSS variables)
-│  └─ main.ts                       # bootstrap (zoneless)
-├─ angular.json  ·  package.json  ·  tsconfig*.json  ·  tailwind config
-└─ CLAUDE.md                        # agent rules (Doc 6)
+src/
+├─ app/
+│  ├─ core/                 framework-free domain
+│  │  ├─ models.ts          Track, Step, Kit, VoiceId, Category …
+│  │  ├─ constants.ts       STEP_COUNT, TRACK_COUNT, BPM bounds, PITCH_RANGE, MAX_TITLE_LENGTH
+│  │  ├─ kits.ts · kit.ts   the preset kits; track factories
+│  │  ├─ voice-library.ts   every voice: name + category; voiceOf()
+│  │  ├─ saved-state.ts     PatternSnapshot, SavedState, encode/decode + v1 migration
+│  │  └─ util.ts            clamps, the audibility rule
+│  ├─ audio/                AUDIO LAYER
+│  │  ├─ audio-engine.ts    the contract (no Tone)
+│  │  ├─ tone-audio-engine.ts  the scheduler, on Tone.js
+│  │  ├─ voices.ts          the 30 synthesized voices, on Tone.js
+│  │  ├─ playhead.ts        the playhead holder (no Tone)
+│  │  └─ pitch.util.ts
+│  ├─ api/                  API LAYER — ApiClient, types, errors, auth interceptor, token holder
+│  ├─ state/                STATE LAYER
+│  │  ├─ sequencer.store.ts     mixer actions, the engine, previews, auto-save
+│  │  ├─ pattern.store.ts       the tracks and the active kit
+│  │  ├─ transport.store.ts     playing, BPM, playhead
+│  │  ├─ selection.store.ts     the step selection
+│  │  ├─ customize.store.ts     customize mode
+│  │  ├─ current-beat.store.ts  the current beat, saving, unsaved changes
+│  │  ├─ beat-list.store.ts     the account's saved beats, paging, rename, delete
+│  │  ├─ auth.store.ts · auth.guard.ts
+│  │  ├─ storage.service.ts     the browser's copy: restore once, debounced save, beat pointer
+│  │  └─ error-message.ts       API error → words, per context
+│  ├─ features/             UI LAYER
+│  │  ├─ shell/             app-header/, user-menu/, app-footer/
+│  │  ├─ sequencer/         sequencer-page/, control-panel/, save-control/, presets-row/,
+│  │  │                     grid/, track-row/, step-pad/, voice-picker/
+│  │  ├─ beats/             beats-page/, beat-row/, beat-summary.ts
+│  │  └─ auth/              auth-page/
+│  ├─ shared/               knob/, viewport/
+│  ├─ testing/              spec helpers: localStorage mock, fake audio engine
+│  ├─ app.ts · app.html · app.scss · app.routes.ts · app.config.ts
+├─ styles.css               Tailwind entry, design tokens, global hardware classes
+└─ main.ts                  bootstrap (zoneless)
 ```
 
-## Component tree (the Pulse screen)
-
-```
-SequencerPage
-├─ TransportBar        (play/stop · clear · BPM ±)
-├─ Grid
-│  └─ TrackRow ×8
-│     ├─ track label · color/mute swatch · volume bar
-│     └─ StepOrb ×16   (toggle on/off; shows pitch tweak; opens PitchKnob when selected)
-├─ PitchKnob           (appears for the selected step)
-└─ Visualizer          (idle/active · particle field · spectrum bar)
-```
-
-Components are **thin**: they render store signals and emit user intent (toggle
-step, change bpm, select step). They do not own canonical state and do not call
-Tone.js — they call stores; stores and the page coordinate the engine.
-
-## Data flow (one cycle)
-
-1. **User toggles a step** → component calls `PatternStore.toggleStep()`.
-2. Store updates its signal → `StorageService` auto-saves (debounced) and the
-   `StepOrb` re-renders from the signal.
-3. The `SequencerPage` `effect` syncs the change into `AudioEngine.setStep()`.
-4. **On play**, the engine's scheduler advances; each tick it (a) sounds the step,
-   (b) updates `TransportStore.currentStep` (playhead), and (c) emits a
-   `StepTrigger` the `Visualizer` consumes.
-5. The `Visualizer` also polls the engine analyser each animation frame for the
-   spectrum bar.
-
-State is the source of truth; the engine sounds it; the visualizer reflects it.
-
-## Initialization order
-
-1. Bootstrap Angular (zoneless).
-2. `StorageService.restore()` → load saved pattern or empty default.
-3. `AudioEngine.init()` → build the gain graph + 8 synth voices, pre-gen the noise buffer (no assets to load).
-4. First user gesture → `AudioEngine.unlock()` (resume AudioContext).
-5. Ready: transport enabled.
-
-## Conventions (full set in Doc 6)
-
-- One component per folder; `*.ts`, `*.html`, `*.css/scss`, `*.spec.ts` together.
-- Stores expose **readonly signals** + intent methods; no public mutable state.
-- All cross-layer types come from `core/models` (glossary names only).
-- Constants (16 steps, 8 tracks, 118 BPM) live in `core/constants.ts` — never
-  magic numbers in components.
-
-## Mobile-readiness
-
-The layering already supports it: the UI layer is the only thing that changes for a
-responsive/touch layout; audio, state, and core are platform-agnostic and carry
-straight into a PWA/Capacitor wrapper.
-
-## Locked decisions
-
-Four layers, downward-only deps · Tone.js isolated in `audio/` · signal stores as
-single source of truth · feature-folder component structure · thin components.
-
-## Beat It redesign (decided 2026-12-01)
-
-The visual spec is `07-beat-it-design-handoff.md`. **The four layers and their rules do not
-change.** What changes is the UI layer's shape. Where this section disagrees with the
-folder structure and component tree above, this section wins; those are kept as the
-record of v1 until the build tasks land.
-
-### Routes
+## Routes
 
 | Path | Page | Notes |
 | --- | --- | --- |
-| `/` | Home — the mixer | Was the only page. |
-| `/beats` | Beats page | New. Replaces the Library panel. |
-| `/auth` | Sign in / sign up | Unchanged. |
+| `/` | Home — the mixer | `SequencerPage` |
+| `/beats` | Beats page | the beat list: preview, load, rename, delete |
+| `/auth` | Sign in / sign up | `redirectIfSignedIn` guard |
 
-The header and footer live in the app shell (`app.html`), around `<router-outlet>`, so
-both pages share them.
+The header and footer live in the app shell (`app.html`), around `<router-outlet>`.
 
-### Component tree (target)
+## Component tree
 
 ```
-App (shell)
-├─ AppHeader          logo placeholder · "Beat It" · nav (Home / Beats) · UserMenu
+App (shell)                 layout-* class, zoom and frame size from Viewport
+├─ AppHeader                logo · "Beat It" · nav (Home / Beats) · UserMenu
 ├─ <router-outlet>
-│  ├─ SequencerPage (/)
-│  │  └─ Mixer                     chassis + underglow
-│  │     ├─ ControlPanel          Transport · Tempo (display + Knob) · Step (pitch Knob)
-│  │     │                        · Beat (title + Save) · FX placeholder
-│  │     ├─ PresetsRow            preset buttons · Customize toggle
-│  │     └─ Grid
-│  │        └─ TrackRow ×8       M/S · name or VoicePicker · volume Knob · StepPad ×16
-│  └─ BeatsPage (/beats)
-│     └─ BeatRow ×n               preview · title/meta · pattern preview · Load · Delete
+│  ├─ SequencerPage (/)     layout only: stage, underglow, chassis
+│  │  ├─ ControlPanel       Transport · Tempo · Step (pitch knob) · Beat (title + SaveControl) · FX
+│  │  ├─ PresetsRow         preset buttons · Custom kit tag · Customize toggle
+│  │  └─ Grid               step numbers + the well
+│  │     └─ TrackRow ×8     M/S · name or VoicePicker · volume Knob · StepPad ×16
+│  ├─ BeatsPage (/beats)
+│  │  └─ BeatRow ×n         preview · title/meta · pattern picture · Load · Rename · Delete
+│  └─ AuthPage (/auth)
 └─ AppFooter
 ```
 
-Shared: `Knob` and `UiButton` in `shared/`.
+**Two kinds of component.** The panels and pages (`ControlPanel`, `PresetsRow`, `Grid`,
+`SaveControl`, `BeatsPage`, `UserMenu`, `AuthPage`) inject stores, read their signals
+and call their methods. The pieces inside them (`TrackRow`, `StepPad`, `VoicePicker`,
+`Knob`, `BeatRow`) are presentational: inputs in, outputs out, no stores. Nothing relays
+an output upward just to call a store.
 
-### Folders (target)
+## Data flow (one cycle)
 
-```
-src/app/
-├─ features/
-│  ├─ shell/        app-header/, user-menu/, app-footer/
-│  ├─ sequencer/    sequencer-page/, mixer/, control-panel/, presets-row/, grid/,
-│  │                track-row/, step-pad/, voice-picker/
-│  ├─ beats/        beats-page/, beat-row/
-│  └─ auth/         auth-page/ (session-button/ is replaced by shell/user-menu/)
-└─ shared/          knob/, ui-button/
-```
+1. **A person toggles a step** → `StepPad` emits → `TrackRow` emits → `Grid` calls
+   `SequencerStore.toggleStep()`.
+2. The sequencer store updates `PatternStore` and `SelectionStore`, and auditions the
+   step through the engine.
+3. Signals update the view; the sequencer store's effects hand the new pattern to the
+   engine and auto-save it (debounced).
+4. **On play**, the engine's scheduler sounds each step on the audio clock and moves the
+   playhead exactly when it sounds; `TransportStore.currentStep` reads it.
 
-Removed with their stores and specs: `kit-panel/`, `kit-card/`, `library-panel/`,
-`visualizer/`, `transport-bar/`, `step-orb/`, `state/kit-panel.store.ts`,
-`state/library-panel.store.ts`.
+## Initialization order
 
-### State this design adds
+1. Bootstrap Angular (zoneless). `App` starts the session restore (`POST /auth/refresh`).
+2. `PatternStore` and `TransportStore` restore from `StorageService.restore()` — read
+   and decoded once, so both see the same snapshot.
+3. Home's `SequencerPage` re-attaches the current beat once the session is known.
+4. First user gesture → `AudioEngine.unlock()` builds the graph and resumes the context.
 
-- **Step selection** — which step the pitch knob acts on. Shared by the grid and the
-  control panel, so it belongs in a store (the `SelectionStore` planned above).
-- **Customize mode** on/off and which voice picker is open — UI state. Proposed: a
-  small store, so the presets row and the grid read the same value.
-- **Preview** on the Beats page — which beat is previewing. Needs an `AudioEngine` decision
-  first (below).
+## Conventions (full set in CLAUDE.md)
 
-### Preview playback (built 2026-12-02)
+- One component per folder; `*.ts`, `*.html`, `*.scss`, `*.spec.ts` together.
+- Stores expose **readonly signals** + intent methods; no public mutable state.
+- Effects push to the world outside signals (engine, storage, focus), never into state.
+- Glossary names only; constants in `core/constants.ts`.
 
-`PreviewStore` plays a saved beat through the engine's existing contract — no new
-`AudioEngine` methods. The engine holds one pattern, so a preview swaps the Home pattern
-out; `SequencerPage`'s effect puts it back when Home is next shown. A preview stops Home
-playback first, and leaving the Beats page stops the preview. (Adi to confirm — 07 §10.)
+## Mobile-readiness
 
-### As built (2026-12-02)
+The UI layer is the only thing that changes for a touch layout (and already fits every
+screen — see the one-screen rule in CLAUDE.md); audio, state and core are
+platform-agnostic and carry straight into a PWA/Capacitor wrapper.
 
-- The mixer markup lives in `SequencerPage`; there is no separate `Mixer` component.
-- New stores: `SelectionStore` (step selection), `CustomizeStore` (customize mode),
-  `PreviewStore` (preview). `tracksFromSaved` is exported from `pattern.store.ts` for it.
-- `shared/viewport/viewport.ts` fits the app to the window: it picks the arrangement
-  (`wide` / `portrait` / `short`) and the zoom, which `App` puts on its host as a
-  `layout-*` class and the `--app-zoom` / `--frame-w` / `--frame-h` custom properties.
-- `ui-button` was removed; hardware buttons, LEDs and displays are global classes in
-  `src/styles.css` (`.hw-btn`, `.hw-led`, `.lcd`, `.panel-label`, `.stage`, `.chassis`).
+## Locked decisions
+
+Four layers, downward-only deps · Tone.js and HttpClient each in one folder · the
+AudioEngine contract bound in app.config · signal stores as single source of truth ·
+every mixer action through the sequencer store · feature-folder component structure.

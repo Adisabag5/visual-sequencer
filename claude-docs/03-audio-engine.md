@@ -9,7 +9,7 @@
 
 A step sequencer lives or dies on **timing**. If the beat drifts or stutters, the
 product fails no matter how good it looks. This document fixes how Beat It keeps time,
-plays sounds, applies per-step pitch, and feeds the visualizer — and isolates all
+plays sounds and applies per-step pitch — and isolates all
 of it from the Angular UI.
 
 ## The timing principle (non-negotiable)
@@ -39,7 +39,7 @@ We do **not** hand-roll this. **Tone.js** already implements it via `Tone.Transp
 UI (Angular components/signals)
         │  calls methods, reads state
         ▼
-   AudioEngine  ← the ONLY file that imports Tone.js
+   AudioEngine  ← the contract; ToneAudioEngine + voices.ts are the only Tone.js code
         │
         ▼
    Tone.js  →  Web Audio API  →  speakers
@@ -47,41 +47,30 @@ UI (Angular components/signals)
 
 ## AudioEngine interface (the contract)
 
-This is the surface the UI relies on. Names follow the glossary.
+The surface the rest of the app relies on (`audio/audio-engine.ts`). It is an abstract
+class that imports no Tone, so the stores that use it — and their tests — never load
+Tone.js. `ToneAudioEngine` implements it and is bound in `app.config.ts`. Names follow
+the glossary.
 
 ```ts
-interface AudioEngine {
-  // lifecycle
-  init(): Promise<void>;          // build graph + voices, pre-gen noise buffer
-  unlock(): Promise<void>;        // resume AudioContext on first user gesture
-
-  // transport
-  play(): void;
-  stop(): void;
-  setBpm(bpm: number): void;      // default 118
-  readonly isPlaying: Signal<boolean>;
-  readonly currentStep: Signal<number>;   // 0..15, drives the playhead UI
-
-  // pattern application (engine reads the pattern; UI owns the data)
-  setStep(track: number, step: number, on: boolean): void;
-  setStepPitch(track: number, step: number, semitones: number): void;
-  loadPattern(pattern: Pattern): void;     // e.g. on restore / clear
-
-  // per-track
-  setVolume(track: number, value: number): void;  // 0..1
-  setMute(track: number, muted: boolean): void;
-  setSolo(track: number, soloed: boolean): void;
-
-  // visualizer feed
-  onStepTrigger(cb: (e: StepTrigger) => void): void;  // which tracks fired, when
-  getSpectrum(): Float32Array;     // FFT magnitudes for the spectrum bar
+abstract class AudioEngine {
+  unlock(): Promise<void>;                      // build graph + voices; first user gesture
+  loadPattern(tracks: readonly Track[]): void;  // the pattern the scheduler plays from
+  setBpm(bpm: number): void;
+  audition(voice: VoiceId, pitch?: number, vol?: number): void;  // play one voice now
+  play(): void;                                 // start the loop from step 1
+  stop(): void;                                 // stop and rewind the playhead
 }
-
-interface StepTrigger { step: number; tracks: number[]; time: number; }
 ```
 
-The UI owns the **pattern data** (Angular signals — see architecture doc); the
-engine is told about changes and is responsible for *sounding* them.
+The State layer owns the **pattern data**; the engine is handed the whole pattern on
+every change (it keeps a plain snapshot the scheduler reads on each tick) and is
+responsible only for *sounding* it. Mute and solo are applied by the scheduler from that
+snapshot. The engine holds one pattern at a time — Home's, or a beat being previewed;
+`SequencerStore` decides which (see `05-architecture.md`).
+
+The **playhead** is not on the contract: the engine writes it into `audio/playhead.ts`
+from inside the scheduled tick, and the app reads it as `TransportStore.currentStep`.
 
 ## The synthesized kit (no samples)
 
@@ -89,7 +78,7 @@ engine is told about changes and is responsible for *sounding* them.
   (`kick`, `snare`, `clap`, `hat`, `ohat`, `tom`, `cow`, `crash`) is a small
   oscillator/noise + filter + envelope graph. The exact per-voice recipe (frequencies,
   envelope times, filter cutoffs) is specified in `06-design-handoff.md` → "Audio engine".
-- `init()` builds the reusable pieces once: the master/track gain chain and a single
+- `unlock()` builds the reusable pieces once: the master/track gain chain and a single
   pre-generated **0.4 s white-noise buffer** shared by the noise voices.
 - **No load/decode step** — there's nothing to fetch, so transport is ready immediately
   (a win over the old sample plan: zero assets, tiny bundle, instant start).
@@ -112,25 +101,19 @@ engine is told about changes and is responsible for *sounding* them.
 
 ```
  each Track:  Voice (osc/noise + filter + env, pitch-scaled) → Track Gain (volume) → Mute/Solo gate ┐
-                                                                                                    ├→ Master Gain → Analyser → Destination
+                                                                                                    ├→ Master Gain → Destination
             (×8 tracks all sum into the master bus)                                                ┘
 ```
 
 - **Volume** = per-track gain (0..1).
 - **Mute** = gate that track to silence.
 - **Solo** = if any track is soloed, gate all non-soloed tracks to silence.
-- **Analyser** sits on the master bus so the spectrum bar reflects the full mix.
 
-## Driving the visualizer
+## No visualizer
 
-The "audiovisual" identity (a headline feature) is fed two ways, both sourced from
-the engine so visuals are genuinely tied to sound:
-
-1. **Spectrum bar** ← `AnalyserNode` FFT magnitudes, polled each animation frame.
-2. **Particle bursts** ← `onStepTrigger` events (a burst when steps fire, colored
-   by which tracks hit).
-
-Idle vs active visualizer state follows `isPlaying`.
+The visualizer was removed with the Beat It redesign (2026-12-01), and the engine's
+analyser and step-trigger feed with it (2026-12-02). The playhead is the only thing the
+engine reports back.
 
 ## Audio context unlock (browser requirement)
 
@@ -148,20 +131,18 @@ it simple. (Voice graphs are cheap to spin up and are disposed when their envelo
 
 ## Performance notes
 
-- No assets to load; pre-generate the shared noise buffer once at `init()`.
+- No assets to load; pre-generate the shared noise buffer once at `unlock()`.
 - Build voice graphs at trigger time and dispose them when the envelope completes — avoid
   leaking nodes on fast sequences.
-- Poll the analyser at most once per animation frame (~60 fps), not per audio tick.
 - The scheduler lookahead/interval are Tone defaults unless we measure a problem.
 
 ## Locked decisions
 
-- Tone.js `^15`, isolated behind `AudioEngine`.
+- Tone.js `^15`, isolated behind the `AudioEngine` contract.
 - Lookahead scheduling via `Tone.Transport` (not hand-rolled).
 - **Synthesized voices** (no samples); per-voice recipes in `06-design-handoff.md`.
 - Per-step pitch via frequency scaling `2^(n/12)` on every frequency node; stored as a
   semitone offset (−12…+12) on the step.
-- Master-bus `AnalyserNode` for the spectrum; step-trigger events for particles.
 - `unlock()` on first user gesture.
 
 ## Open / deferred

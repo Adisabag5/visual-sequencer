@@ -30,16 +30,19 @@ locally; the server is what lets a person keep named beats across devices.
 
 1. **Respect the layers.** Dependencies flow downward only:
    `UI → State → {Audio | API} → Core`. Audio and API sit side by side and never import
-   each other. UI never reaches past State to the engine's internals; nothing lower
-   imports anything higher. (See `claude-docs/05-architecture.md`.)
-2. **Tone.js lives in exactly one place:** `src/app/audio/`. No other file imports
-   `tone`. The rest of the app uses the `AudioEngine` interface only.
-   Watch the *import graph*, not just the rule: `TransportStore` reading the playhead
-   from `AudioEngine` would pull `tone` into every test that touches transport state,
-   and the ones that replace `tone` with fakes then fail at random depending on which
-   file loads first. The playhead therefore lives in `audio/playhead.ts`, a holder that
-   imports nothing but Angular — the same shape as `api/access-token.ts`, and for the
-   same reason.
+   each other. UI never reaches past State: components read stores and call store
+   methods, and every mixer action goes through `SequencerStore` — the only thing that
+   drives the audio engine. Nothing lower imports anything higher.
+   (See `claude-docs/05-architecture.md`.)
+2. **Tone.js lives in exactly one place:** `src/app/audio/` (`tone-audio-engine.ts` and
+   `voices.ts`). The rest of the app uses the `AudioEngine` contract only — an abstract
+   class that imports no Tone, bound to `ToneAudioEngine` once in `app.config.ts`.
+   Watch the *import graph*, not just the rule: anything that imported the Tone class
+   would pull `tone` into every test that touches it, and the specs that replace `tone`
+   with fakes then fail at random depending on which file loads first. So stores inject
+   the contract, specs provide `testing/fake-audio-engine.ts`, and the playhead lives in
+   `audio/playhead.ts`, a holder that imports nothing but Angular — the same shape as
+   `api/access-token.ts`, and for the same reason.
 3. **`HttpClient` lives in exactly one place:** `src/app/api/`. Components and stores
    never call it directly — they go through `ApiClient`. Same quarantine logic as Tone.js:
    one folder to change, and the whole server is trivially fakeable in tests.
@@ -107,8 +110,9 @@ locally; the server is what lets a person keep named beats across devices.
 - Per-step **pitch** = playback-rate/detune from a semitone offset on the step.
   Keep the per-step parameter path **extensible** (filter/decay/probability later).
 - Resume the AudioContext on the **first user gesture** (`unlock()`).
-- **No visualizer** (removed 2026-12-01). The engine's analyser and `StepTrigger` feed may
-  stay, but nothing in the UI should be built on them without Adi's say-so.
+- **No visualizer** (removed 2026-12-01; the engine's analyser and step-trigger feed were
+  removed with it on 2026-12-02). Nothing in the UI should be built on the sound's
+  spectrum without Adi's say-so.
 
 ## Persistence
 

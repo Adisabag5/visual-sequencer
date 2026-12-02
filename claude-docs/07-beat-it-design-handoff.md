@@ -259,7 +259,8 @@ Header (Beats active) → title block → list on the same underglow stage → f
   to play a pattern that is *not* the Home pattern — that's an interface change (see open
   questions).
 - **Removing the visualizer** removes the only consumer of the analyser feed and
-  `StepTrigger` particles; the engine can keep them for now.
+  `StepTrigger` particles; the engine can keep them for now. *(They were removed in the
+  2026-12-02 architecture refactor.)*
 
 ---
 
@@ -320,7 +321,9 @@ Each is easy to change — Adi to confirm or overrule.
 1. **Previewing a beat on the Beats page.** *Built without changing `AudioEngine`:* a preview
    stops Home playback, loads the saved pattern and tempo into the engine through its existing
    `loadPattern` / `setBpm` / `play`, and Home puts its own pattern back when it is next shown.
-   Leaving the Beats page stops the preview.
+   Leaving the Beats page stops the preview. *(Since the 2026-12-02 refactor, `SequencerStore`
+   owns previews and puts Home's pattern back the moment a preview stops — see
+   `05-architecture.md`.)*
 2. **Unsaved changes.** *Shown in the BEAT display* as "· Edited" next to the title, only
    when there is a saved beat to differ from.
 3. **Tempo knob behaviour.** *Knob only* (drag, scroll, arrows ±1, Page ±10, double-click
