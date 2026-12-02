@@ -1,8 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { AudioEngine } from '../audio/audio-engine';
 import { Beat } from '../api/api.types';
-import { tracksFromSaved } from './pattern.store';
-import { StorageService } from './storage.service';
+import { decodeSnapshot } from '../core/saved-state';
 import { TransportStore } from './transport.store';
 
 /**
@@ -18,7 +17,6 @@ import { TransportStore } from './transport.store';
 @Injectable({ providedIn: 'root' })
 export class PreviewStore {
   private readonly engine = inject(AudioEngine);
-  private readonly storage = inject(StorageService);
   private readonly transport = inject(TransportStore);
 
   private readonly _previewing = signal<string | null>(null);
@@ -28,17 +26,16 @@ export class PreviewStore {
 
   /** Start previewing a beat. Returns false when its data cannot be read. */
   async preview(beat: Beat): Promise<boolean> {
-    const state = this.storage.parse(beat.data);
-    const tracks = state === null ? null : tracksFromSaved(state.tracks);
-    if (state === null || tracks === null) return false;
+    const snapshot = decodeSnapshot(beat.data);
+    if (snapshot === null) return false;
 
     // must run inside the click that asked for it — browsers gate audio on a gesture
     await this.engine.unlock();
 
     this.engine.stop();
     this.transport.stop();
-    this.engine.loadPattern(tracks);
-    this.engine.setBpm(state.bpm);
+    this.engine.loadPattern(snapshot.tracks);
+    this.engine.setBpm(snapshot.bpm);
     this.engine.play();
     this._previewing.set(beat.id);
 

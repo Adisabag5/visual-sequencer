@@ -122,6 +122,8 @@ own word. Added 2026-12-01.
 | --- | --- | --- |
 | **Auto-save** | Writing the current pattern to browser storage on change. | sync, backup, cache |
 | **Restore** | Loading the saved pattern on app start. | load (alone), hydrate (reserve for framework use) |
+| **Pattern snapshot** | A pattern together with its BPM and active kit, as one value — what is auto-saved, saved as a beat, loaded and previewed. `PatternSnapshot` in code. | state (alone), dump, export |
+| **Saved state** | The versioned format a pattern snapshot is stored in, in the browser and on the server alike (`SavedState`, `core/saved-state.ts`). Older versions are migrated when read. | schema (alone), blob (in UI), payload |
 
 ## Product naming
 

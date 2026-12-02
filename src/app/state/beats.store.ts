@@ -1,10 +1,11 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api.client';
-import { Beat, BeatData } from '../api/api.types';
+import { Beat } from '../api/api.types';
+import { decodeSnapshot, encodeSnapshot, SavedState } from '../core/saved-state';
 import { AuthStore } from './auth.store';
 import { PatternStore } from './pattern.store';
-import { SavedState, StorageService } from './storage.service';
+import { StorageService } from './storage.service';
 import { TransportStore } from './transport.store';
 import { messageFor } from './error-message';
 
@@ -70,7 +71,7 @@ export class BeatsStore {
 
   /** The grid right now, in the shape the server stores. */
   private readonly currentState = computed(() =>
-    this.storage.toSavedState({
+    encodeSnapshot({
       bpm: this.transport.bpm(),
       activeKit: this.pattern.activeKit(),
       tracks: this.pattern.tracks(),
@@ -120,8 +121,8 @@ export class BeatsStore {
       // Baseline against what was SAVED, not against the grid. The grid was
       // restored from localStorage and may have moved on since the last save —
       // in which case "unsaved changes" is exactly what it should say.
-      const saved = this.storage.parse(beat.data);
-      this._baseline.set(JSON.stringify(saved ?? this.currentState()));
+      const saved = decodeSnapshot(beat.data);
+      this._baseline.set(JSON.stringify(saved ? encodeSnapshot(saved) : this.currentState()));
     } catch {
       this.storage.rememberBeat(null);
     }
@@ -133,7 +134,7 @@ export class BeatsStore {
    * a separate act, and silently retitling on every save would surprise people.
    */
   async save(title?: string): Promise<boolean> {
-    const data: BeatData = this.currentState();
+    const data: SavedState = this.currentState();
     // the gated one: signed out there is nothing to patch, so a save creates
     const existing = this.currentBeat();
 
@@ -201,16 +202,17 @@ export class BeatsStore {
    * the grid half-applied.
    */
   load(beat: Beat): boolean {
-    const state: SavedState | null = this.storage.parse(beat.data);
+    const snapshot = decodeSnapshot(beat.data);
 
-    if (state === null || !this.pattern.loadSaved(state)) {
+    if (snapshot === null) {
       this._error.set('That beat could not be read. It may have been saved by a newer Beat It.');
       this._status.set('error');
 
       return false;
     }
 
-    this.transport.setBpm(state.bpm);
+    this.pattern.load(snapshot);
+    this.transport.setBpm(snapshot.bpm);
     this.adopt(beat);
     this._status.set('idle');
 

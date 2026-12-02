@@ -1,11 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { STEP_COUNT, TRACK_COUNT } from '../core/constants';
 import { createTrack, tracksFromKit } from '../core/kit';
 import { DEFAULT_KIT_ID, getKit } from '../core/kits';
 import { KitId, Step, Track, VoiceId } from '../core/models';
-import { clamp01, clampPitch } from '../core/util';
-import { isVoiceId } from '../core/voice-library';
-import { SavedState, SavedTrack, StorageService } from './storage.service';
+import { PatternSnapshot } from '../core/saved-state';
+import { clampPitch } from '../core/util';
+import { StorageService } from './storage.service';
 
 /**
  * Single source of truth for the pattern (tracks + steps) and the active kit.
@@ -25,25 +24,17 @@ export class PatternStore {
 
   constructor() {
     const saved = inject(StorageService).restore();
-    if (saved) this.loadSaved(saved);
+    if (saved) this.load(saved);
   }
 
   /**
-   * Replace the whole pattern with a saved one — the boot restore, and loading
-   * a beat from the Library, are the same act. A blob that does not fit the
-   * schema is ignored rather than half-applied, so a bad save can never leave
-   * the grid in a state that is neither the old pattern nor the new one.
-   *
-   * Returns whether the state was applied.
+   * Replace the whole pattern with a saved one — the boot restore and loading a
+   * beat are the same act. The snapshot is already validated (decodeSnapshot),
+   * so there is nothing left that could half-apply.
    */
-  loadSaved(saved: SavedState): boolean {
-    const tracks = tracksFromSaved(saved.tracks);
-    if (!tracks) return false;
-
-    this._tracks.set(tracks);
-    this._activeKit.set(saved.activeKit);
-
-    return true;
+  load(snapshot: PatternSnapshot): void {
+    this._tracks.set([...snapshot.tracks]);
+    this._activeKit.set(snapshot.activeKit);
   }
 
   /**
@@ -122,26 +113,4 @@ export class PatternStore {
       steps: track.steps.map((step, si) => (si === stepIndex ? change(step) : step)),
     }));
   }
-}
-
-/**
- * Rebuild tracks from validated saved state (voice + steps + settings).
- * Returns null when the shape doesn't fit — caller keeps the default kit.
- * Exported for the Beats page's preview, which plays a saved beat without
- * putting it on the grid.
- */
-export function tracksFromSaved(saved: SavedTrack[]): Track[] | null {
-  if (!Array.isArray(saved) || saved.length !== TRACK_COUNT) return null;
-  const tracks: Track[] = [];
-  for (const s of saved) {
-    if (!s || !Array.isArray(s.steps) || s.steps.length !== STEP_COUNT) return null;
-    const voice: VoiceId = isVoiceId(s.voice) ? s.voice : 'kick';
-    tracks.push({
-      ...createTrack(voice, clamp01(Number(s.vol))),
-      muted: !!s.muted,
-      soloed: !!s.soloed,
-      steps: s.steps.map((st) => ({ on: !!st.on, pitch: clampPitch(Number(st.pitch)) })),
-    });
-  }
-  return tracks;
 }

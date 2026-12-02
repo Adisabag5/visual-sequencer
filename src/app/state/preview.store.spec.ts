@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { AudioEngine } from '../audio/audio-engine';
 import { Beat } from '../api/api.types';
 import { PreviewStore } from './preview.store';
-import { StorageService } from './storage.service';
+import { encodeSnapshot } from '../core/saved-state';
 import { TransportStore } from './transport.store';
 import { tracksFromKit } from '../core/kit';
 import { getKit } from '../core/kits';
@@ -21,13 +21,12 @@ function setup() {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({ providers: [{ provide: AudioEngine, useValue: engine }] });
 
-  const storage = TestBed.inject(StorageService);
   const beat = (id: string, bpm = 128): Beat => ({
     id,
     userId: 'u',
     collectionId: null,
     title: `Beat ${id}`,
-    data: storage.toSavedState({ bpm, activeKit: 'club', tracks: tracksFromKit(getKit('club')) }),
+    data: encodeSnapshot({ bpm, activeKit: 'club', tracks: tracksFromKit(getKit('club')) }),
     createdAt: '2026-12-01T00:00:00Z',
     updatedAt: '2026-12-01T00:00:00Z',
   });

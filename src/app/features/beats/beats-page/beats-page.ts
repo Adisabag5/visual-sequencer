@@ -9,11 +9,11 @@ import {
 import { Router } from '@angular/router';
 import { Beat } from '../../../api/api.types';
 import { Playhead } from '../../../audio/playhead';
+import { decodeSnapshot } from '../../../core/saved-state';
 import { LayoutName, Viewport } from '../../../shared/viewport/viewport';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
 import { PreviewStore } from '../../../state/preview.store';
-import { StorageService } from '../../../state/storage.service';
 import { BeatRow } from '../beat-row/beat-row';
 import { BeatSummary, summarize } from '../beat-summary';
 
@@ -38,7 +38,6 @@ export class BeatsPage {
   protected readonly beats = inject(BeatsStore);
   protected readonly preview = inject(PreviewStore);
   protected readonly playhead = inject(Playhead);
-  private readonly storage = inject(StorageService);
   private readonly router = inject(Router);
   private readonly viewport = inject(Viewport);
 
@@ -71,8 +70,7 @@ export class BeatsPage {
   /** Each beat's summary, worked out once per listing rather than on every render. */
   protected readonly summaries = computed(() => {
     const map = new Map<string, BeatSummary | null>();
-    for (const beat of this.beats.beats())
-      map.set(beat.id, summarize(this.storage.parse(beat.data)));
+    for (const beat of this.beats.beats()) map.set(beat.id, summarize(decodeSnapshot(beat.data)));
     return map;
   });
 

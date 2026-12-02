@@ -11,6 +11,7 @@ import { PatternStore } from './pattern.store';
 import { TransportStore } from './transport.store';
 import { StorageService } from './storage.service';
 import { installLocalStorageMock } from '../testing/local-storage-mock';
+import { encodeSnapshot } from '../core/saved-state';
 
 function page(items: Beat[], overrides: Record<string, unknown> = {}) {
   return {
@@ -78,7 +79,7 @@ function setup({ keepStorage = false, status: initial = 'signed-in' as SessionSt
 
   /** A valid saved blob for the current grid, with overrides applied. */
   const savedBlob = (bpm: number) =>
-    storage.toSavedState({ bpm, activeKit: pattern.activeKit(), tracks: pattern.tracks() });
+    encodeSnapshot({ bpm, activeKit: pattern.activeKit(), tracks: pattern.tracks() });
 
   return { api, auth, store, pattern, transport, storage, savedBlob, status };
 }
