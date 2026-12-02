@@ -156,6 +156,27 @@ export class SequencerStore {
     return saved;
   }
 
+  /** Rename a saved beat; if it is the current beat, the mixer shows the new title. */
+  async renameBeat(id: string, title: string): Promise<boolean> {
+    const updated = await this.beatList.rename(id, title);
+    if (updated) this.currentBeat.renamed(updated);
+
+    return updated !== null;
+  }
+
+  /**
+   * Delete a saved beat. Its preview stops first, and if it is the current beat
+   * the grid is kept but let go of, so the next Save creates a new beat.
+   */
+  async deleteBeat(id: string): Promise<boolean> {
+    if (this.previewing() === id) this.stopPreview();
+
+    const deleted = await this.beatList.remove(id);
+    if (deleted) this.currentBeat.deleted(id);
+
+    return deleted;
+  }
+
   /** Put a saved beat on the grid (glossary: load). Returns false if it cannot be read. */
   loadBeat(beat: Beat): boolean {
     this.stopPreview();
