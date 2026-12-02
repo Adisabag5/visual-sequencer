@@ -32,8 +32,8 @@ locally; the server is what lets a person keep named beats across devices.
    `UI → State → {Audio | API} → Core`. Audio and API sit side by side and never import
    each other. UI never reaches past State to the engine's internals; nothing lower
    imports anything higher. (See `claude-docs/05-architecture.md`.)
-2. **Tone.js lives in exactly one place:** `src/app/audio/`. No other file imports
-   `tone`. The rest of the app uses the `AudioEngine` interface only.
+2. **Tone.js lives in exactly one place:** `src/app/audio/` (`tone-audio-engine.ts` and
+   `voices.ts`). No other file imports `tone`. The rest of the app uses the `AudioEngine` interface only.
    Watch the *import graph*, not just the rule: `TransportStore` reading the playhead
    from `AudioEngine` would pull `tone` into every test that touches transport state,
    and the ones that replace `tone` with fakes then fail at random depending on which
@@ -107,8 +107,9 @@ locally; the server is what lets a person keep named beats across devices.
 - Per-step **pitch** = playback-rate/detune from a semitone offset on the step.
   Keep the per-step parameter path **extensible** (filter/decay/probability later).
 - Resume the AudioContext on the **first user gesture** (`unlock()`).
-- **No visualizer** (removed 2026-12-01). The engine's analyser and `StepTrigger` feed may
-  stay, but nothing in the UI should be built on them without Adi's say-so.
+- **No visualizer** (removed 2026-12-01; the engine's analyser and step-trigger feed were
+  removed with it on 2026-12-02). Nothing in the UI should be built on the sound's
+  spectrum without Adi's say-so.
 
 ## Persistence
 
@@ -116,8 +117,8 @@ locally; the server is what lets a person keep named beats across devices.
 - Include a schema `version` field for safe migrations. Restore on startup; fall
   back to an empty pattern.
 - The **server** stores a beat's pattern as that same versioned `SavedState` blob,
-  opaquely. `StorageService` remains the owner of that schema and its migrations — the
-  API just carries it.
+  opaquely. `core/saved-state.ts` owns that format and its migrations (`encodeSnapshot`
+  / `decodeSnapshot`); `StorageService` and the API just carry it.
 
 ## Session handling
 
