@@ -107,11 +107,25 @@ test.describe('one screen at every size', () => {
       page.evaluate(() => {
         const style = getComputedStyle(document.querySelector('app-root')!);
         const zoom = Number(style.getPropertyValue('--app-zoom'));
-        const frame = parseFloat(style.getPropertyValue('--frame-h'));
-        return { zoom, settled: Math.abs(frame * zoom - innerHeight) < 1 };
+        const frameW = parseFloat(style.getPropertyValue('--frame-w'));
+        const frameH = parseFloat(style.getPropertyValue('--frame-h'));
+        // Both sides: a width-only resize leaves the height matching already, so
+        // checking it alone could pass on the zoom from before the resize.
+        const settled =
+          Math.abs(frameW * zoom - innerWidth) < 1 && Math.abs(frameH * zoom - innerHeight) < 1;
+        return { zoom, settled };
       });
-    await expect.poll(async () => (await read()).settled).toBe(true);
-    return (await read()).zoom;
+
+    // The zoom returned is the one from the sample that settled, not a fresh read.
+    let zoom = NaN;
+    await expect
+      .poll(async () => {
+        const sample = await read();
+        zoom = sample.zoom;
+        return sample.settled;
+      })
+      .toBe(true);
+    return zoom;
   }
 
   test('narrowing a window never jumps the size', async ({ page }) => {

@@ -119,12 +119,28 @@ export class BeatsPage {
    * Next page, fetching more from the server first when the held rows run out.
    * The page only turns once its rows are here: if the fetch fails, the reader
    * stays where they are and the list's error says why.
+   *
+   * The layout can change while the rows are on their way — a resize or a
+   * rotation cuts pages differently — so once they arrive the page after the
+   * one now on screen is worked out again, and fetched for if need be. If the
+   * reader moved meanwhile (another click), that move stands.
    */
   protected async nextPage(): Promise<void> {
-    const start = (this.page() + 1) * this.pageSize();
-    if (this.page() + 1 >= this.pageCount()) return;
+    const first = this._first();
 
-    if (await this.beatList.ensureLoaded(start + this.pageSize())) this._first.set(start);
+    for (;;) {
+      const size = this.pageSize();
+      const next = this.page() + 1;
+      if (next >= this.pageCount()) return;
+
+      const start = next * size;
+      if (!(await this.beatList.ensureLoaded(start + size))) return;
+      if (this._first() !== first) return;
+      if (this.pageSize() === size) {
+        this._first.set(start);
+        return;
+      }
+    }
   }
 
   protected onPreview(beat: Beat): void {
