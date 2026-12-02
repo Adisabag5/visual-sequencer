@@ -16,7 +16,8 @@ interface MirrorTrack {
 }
 
 /**
- * The audio layer. The ONLY file that imports Tone.js. Owns the voices and the
+ * The audio layer, built on Tone.js. Tone.js stays inside src/app/audio/: this
+ * file and voices.ts are the only code that imports it. Owns the voices and the
  * lookahead scheduler.
  */
 @Injectable({ providedIn: 'root' })
