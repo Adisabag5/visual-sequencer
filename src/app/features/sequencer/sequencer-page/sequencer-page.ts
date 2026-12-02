@@ -1,24 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { AudioEngine } from '../../../audio/audio-engine';
-import { STEP_COUNT, TRACK_COUNT } from '../../../core/constants';
-import { getKit } from '../../../core/kits';
+import { KitId, VoiceId } from '../../../core/models';
 import { isTrackAudible } from '../../../core/util';
-import { KitPanelStore } from '../../../state/kit-panel.store';
-import { PatternStore } from '../../../state/pattern.store';
-import { TransportStore } from '../../../state/transport.store';
-import { StorageService } from '../../../state/storage.service';
 import { BeatsStore } from '../../../state/beats.store';
-import { TransportBar } from '../transport-bar/transport-bar';
+import { PatternStore } from '../../../state/pattern.store';
+import { SelectionStore } from '../../../state/selection.store';
+import { StorageService } from '../../../state/storage.service';
+import { TransportStore } from '../../../state/transport.store';
+import { ControlPanel } from '../control-panel/control-panel';
 import { Grid } from '../grid/grid';
-import { KitPanel } from '../kit-panel/kit-panel';
-import { LibraryPanel } from '../library-panel/library-panel';
-import { Visualizer } from '../visualizer/visualizer';
-import { SessionButton } from '../../auth/session-button/session-button';
+import { PresetsRow } from '../presets-row/presets-row';
 
-/** Top-level screen. Coordinates stores ↔ audio engine. */
+/** Home: the mixer. Coordinates stores ↔ audio engine. */
 @Component({
   selector: 'app-sequencer-page',
-  imports: [TransportBar, Grid, KitPanel, Visualizer, SessionButton, LibraryPanel],
+  imports: [ControlPanel, PresetsRow, Grid],
   templateUrl: './sequencer-page.html',
   styleUrl: './sequencer-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,17 +22,10 @@ import { SessionButton } from '../../auth/session-button/session-button';
 export class SequencerPage {
   protected readonly pattern = inject(PatternStore);
   protected readonly transport = inject(TransportStore);
-  protected readonly kitPanel = inject(KitPanelStore);
+  private readonly selection = inject(SelectionStore);
   private readonly engine = inject(AudioEngine);
   private readonly storage = inject(StorageService);
-  protected readonly beats = inject(BeatsStore);
-
-  /** Header meta: "{kit name | Custom kit} · 8 · 16". */
-  protected readonly kitLabel = computed(() => {
-    const id = this.pattern.activeKit();
-    const name = id === null ? 'Custom kit' : getKit(id).name;
-    return `${name} · ${TRACK_COUNT} · ${STEP_COUNT}`;
-  });
+  private readonly beats = inject(BeatsStore);
 
   constructor() {
     // Re-attach the beat the grid came from, once the boot refresh has said
@@ -45,7 +34,8 @@ export class SequencerPage {
     // navigation to '/' — including the one straight after signing in.
     void this.beats.syncWithSession();
 
-    // Keep the engine's scheduler snapshot in sync with the pattern.
+    // Keep the engine's scheduler snapshot in sync with the pattern. This also
+    // puts the Home pattern back in the engine after a preview on the Beats page.
     effect(() => this.engine.loadPattern(this.pattern.tracks()));
     // Keep the engine tempo in sync with the store.
     effect(() => this.engine.setBpm(this.transport.bpm()));
@@ -68,16 +58,36 @@ export class SequencerPage {
     this.beats.reset();
   }
 
-  /** Toggle a step (instant) and audition it if it just turned on and is audible. */
+  /** A kit load replaces the whole pattern, so the next Save starts a new beat. */
+  protected onLoadKit(id: KitId): void {
+    this.pattern.loadKit(id);
+    this.beats.reset();
+  }
+
+  /** Swap one track's voice, then audition it once (unlock inside the gesture). */
+  protected onVoiceChange(trackIndex: number, voice: VoiceId): void {
+    this.pattern.setVoice(trackIndex, voice);
+    const vol = this.pattern.tracks()[trackIndex].vol;
+    void this.engine.unlock().then(() => this.engine.audition(voice, 0, vol));
+  }
+
+  /** Toggle a step, make it the step selection, and audition it if it just turned on. */
   protected onToggleStep(e: { trackIndex: number; stepIndex: number }): void {
     this.pattern.toggleStep(e.trackIndex, e.stepIndex);
+    this.selection.select(e.trackIndex, e.stepIndex);
     this.auditionStep(e.trackIndex, e.stepIndex);
   }
 
-  /** Set a step's pitch and audition it at the new pitch (if audible). */
-  protected onPitch(e: { trackIndex: number; stepIndex: number; pitch: number }): void {
-    this.pattern.setStepPitch(e.trackIndex, e.stepIndex, e.pitch);
-    this.auditionStep(e.trackIndex, e.stepIndex);
+  /** A drag or scroll on a pad: set its pitch and make it the step selection. */
+  protected onPadPitch(e: { trackIndex: number; stepIndex: number; pitch: number }): void {
+    this.selection.select(e.trackIndex, e.stepIndex);
+    this.setPitch(e.trackIndex, e.stepIndex, e.pitch);
+  }
+
+  /** The control panel's pitch knob acts on the step selection. */
+  protected onSelectionPitch(pitch: number): void {
+    const selected = this.selection.selected();
+    if (selected) this.setPitch(selected.trackIndex, selected.stepIndex, pitch);
   }
 
   protected async onTogglePlay(): Promise<void> {
@@ -91,8 +101,10 @@ export class SequencerPage {
     }
   }
 
-  protected onBpmDelta(delta: number): void {
-    this.transport.setBpm(this.transport.bpm() + delta);
+  /** Set a step's pitch and audition it at the new pitch (if it is on and audible). */
+  private setPitch(trackIndex: number, stepIndex: number, pitch: number): void {
+    this.pattern.setStepPitch(trackIndex, stepIndex, pitch);
+    this.auditionStep(trackIndex, stepIndex);
   }
 
   /** Play a step's voice once, if the step is on and its track is audible. */

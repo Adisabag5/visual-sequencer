@@ -1,0 +1,91 @@
+/* The knob (07 §4.5). Every geometry rule reads --knob-value (0…1) from the host. */
+:host {
+  --knob-size: 52px;
+  --knob-arc: var(--color-neon);
+  --knob-cap-face: var(--knob-cap);
+  --knob-pointer: var(--color-chrome);
+
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+:host(.knob-lg) {
+  --knob-size: 52px;
+}
+
+:host(.knob-md) {
+  --knob-size: 42px;
+}
+
+:host(.knob-sm) {
+  --knob-size: 40px;
+}
+
+:host(.is-dim) {
+  --knob-arc: var(--color-edge-strong);
+  --knob-cap-face: var(--knob-cap-dim);
+  --knob-pointer: var(--color-panel-bottom);
+}
+
+.knob {
+  position: relative;
+  width: var(--knob-size);
+  height: var(--knob-size);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 225deg,
+    var(--knob-arc) 0deg calc(var(--knob-value) * 270deg),
+    var(--knob-track) calc(var(--knob-value) * 270deg) 270deg,
+    transparent 270deg 360deg
+  );
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-neon-soft);
+    outline-offset: 3px;
+  }
+}
+
+:host(.is-dim) .knob {
+  cursor: default;
+}
+
+.knob-cap {
+  position: absolute;
+  inset: max(5px, calc(var(--knob-size) * 0.13));
+  border-radius: 50%;
+  background: var(--knob-cap-face);
+  box-shadow: var(--shadow-knob);
+  transform: rotate(calc(-135deg + var(--knob-value) * 270deg));
+}
+
+.knob-pointer {
+  position: absolute;
+  top: 9%;
+  left: 50%;
+  width: 3px;
+  height: 32%;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--knob-pointer);
+}
+
+.knob-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-dim);
+}
+
+.knob-readout {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--color-neon-soft);
+}

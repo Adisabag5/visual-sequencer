@@ -1,0 +1,33 @@
+/* Presets row (07 §4.2). */
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.presets-label {
+  margin-right: 6px;
+}
+
+.preset-btn {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.custom-tag {
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-neon-soft);
+}
+
+.customize-btn {
+  margin-left: auto;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--color-ink);
+}

@@ -1,0 +1,28 @@
+<div
+  class="knob"
+  role="slider"
+  [attr.tabindex]="dim() ? -1 : 0"
+  [attr.aria-label]="ariaLabel()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="dim() ? 'true' : null"
+  (keydown)="onKeydown($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (wheel)="onWheel($event)"
+  (dblclick)="onDoubleClick()"
+>
+  <div class="knob-cap">
+    <span class="knob-pointer"></span>
+  </div>
+</div>
+@if (label()) {
+  <span class="knob-label">{{ label() }}</span>
+}
+@if (readout()) {
+  <span class="knob-readout">{{ readout() }}</span>
+}

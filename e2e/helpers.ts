@@ -11,45 +11,50 @@ export interface SavedStateV2 {
   tracks: { voice: string; steps: { on: boolean; pitch: number }[] }[];
 }
 
-/** Open the app and wait for it to render. Each test gets a fresh context (empty storage). */
+/** Open the app and wait for the mixer. Each test gets a fresh context (empty storage). */
 export async function openApp(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Pulse' })).toBeVisible();
-}
-
-/** The header meta line, e.g. "Musical 8 · 8 · 16" or "Custom kit · 8 · 16". */
-export function kitLabel(page: Page): Locator {
-  return page.locator('header p.font-mono');
-}
-
-/** Close the slide-out kit panel (it starts open) so it can't overlap the grid. */
-export async function closeKitPanel(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Close kit panel' }).click();
+  await expect(page.getByRole('region', { name: 'Mixer' })).toBeVisible();
 }
 
 export function playButton(page: Page): Locator {
   return page.getByRole('button', { name: 'Play / Stop' });
 }
 
-/** The orb button for one step of one track (0-based indices). */
-export function orb(page: Page, trackIndex: number, stepIndex: number): Locator {
+/** A preset button in the presets row. */
+export function presetButton(page: Page, name: string): Locator {
+  return page.locator('app-presets-row').getByRole('button', { name, exact: true });
+}
+
+/** The "Custom kit" tag that replaces a lit preset once a voice is swapped. */
+export function customKitTag(page: Page): Locator {
+  return page.getByTestId('custom-kit');
+}
+
+/** The step pad for one step of one track (0-based indices). */
+export function pad(page: Page, trackIndex: number, stepIndex: number): Locator {
   return page
     .locator('app-track-row')
     .nth(trackIndex)
-    .locator('app-step-orb button')
+    .locator('app-step-pad button')
     .nth(stepIndex);
 }
 
-/** Every orb currently toggled on, across all tracks. */
-export function orbsOn(page: Page): Locator {
-  return page.locator('app-step-orb button[aria-pressed="true"]');
+/** Every pad currently lit, across all tracks. */
+export function padsOn(page: Page): Locator {
+  return page.locator('app-step-pad button[aria-pressed="true"]');
 }
 
-/** Assert the transport shows the given tempo. */
+/** Turn the tempo knob from the keyboard: one arrow press is one BPM. */
+export async function nudgeTempo(page: Page, delta: number): Promise<void> {
+  const knob = page.getByRole('slider', { name: 'Tempo' });
+  await knob.focus();
+  for (let i = 0; i < Math.abs(delta); i++) await knob.press(delta > 0 ? 'ArrowUp' : 'ArrowDown');
+}
+
+/** Assert the BPM display shows the given tempo. */
 export async function expectBpm(page: Page, bpm: number): Promise<void> {
-  await expect(
-    page.locator('app-transport-bar').getByText(String(bpm), { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId('bpm')).toHaveText(String(bpm));
 }
 
 /**

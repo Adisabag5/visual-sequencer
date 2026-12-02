@@ -44,6 +44,17 @@ describe('App', () => {
     backend.expectOne(`${BASE}/auth/refresh`).flush(null, { status: 401, statusText: '' });
   });
 
+  it('frames every page with the Beat It header and the footer', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-header')?.textContent).toContain('Beat It');
+    expect(compiled.querySelector('app-header nav')?.textContent).toContain('Beats');
+    expect(compiled.querySelector('app-footer')).not.toBeNull();
+    backend.expectOne(`${BASE}/auth/refresh`).flush(null, { status: 401, statusText: '' });
+  });
+
   it('asks the server to restore a session on boot', () => {
     TestBed.createComponent(App);
 

@@ -1,1 +1,10 @@
-/* Root component — layout lives in the sequencer feature; no host styles needed. */
+/* App shell: header, the routed page, footer — the footer sits at the bottom of short pages. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-main {
+  flex: 1;
+}

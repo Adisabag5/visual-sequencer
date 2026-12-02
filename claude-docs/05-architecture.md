@@ -205,8 +205,17 @@ Removed with their stores and specs: `kit-panel/`, `kit-card/`, `library-panel/`
 - **Preview** on the Beats page — which beat is previewing. Needs an `AudioEngine` decision
   first (below).
 
-### Decision pending: preview playback
+### Preview playback (built 2026-12-02)
 
-Today the engine holds one pattern (the Home pattern). Previewing a saved beat means
-playing a *different* pattern without changing the grid. That is a change to the
-`AudioEngine` contract, so it waits for Adi. Options are listed in 07 §10.
+`PreviewStore` plays a saved beat through the engine's existing contract — no new
+`AudioEngine` methods. The engine holds one pattern, so a preview swaps the Home pattern
+out; `SequencerPage`'s effect puts it back when Home is next shown. A preview stops Home
+playback first, and leaving the Beats page stops the preview. (Adi to confirm — 07 §10.)
+
+### As built (2026-12-02)
+
+- The mixer markup lives in `SequencerPage`; there is no separate `Mixer` component.
+- New stores: `SelectionStore` (step selection), `CustomizeStore` (customize mode),
+  `PreviewStore` (preview). `tracksFromSaved` is exported from `pattern.store.ts` for it.
+- `ui-button` was removed; hardware buttons, LEDs and displays are global classes in
+  `src/styles.css` (`.hw-btn`, `.hw-led`, `.lcd`, `.panel-label`, `.stage`, `.chassis`).

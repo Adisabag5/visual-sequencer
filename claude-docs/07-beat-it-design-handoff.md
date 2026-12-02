@@ -6,8 +6,8 @@
 > This doc transcribes that canvas into tokens, component specs and build tasks.
 >
 > This is the **visual source of record** from 2026-12-01 and supersedes
-> `06-design-handoff.md` ("Pastel v2") for visuals. The glossary, CLAUDE.md, 01 and 05
-> were updated to match (task 1). Until each build task lands, the code still shows Pastel.
+> `06-design-handoff.md` ("Pastel v2") for visuals. Docs updated in task 1; tasks 2–12
+> built on 2026-12-02 (branch `feat/beat-it-redesign`) — see the status note in §8.
 
 ---
 
@@ -267,6 +267,11 @@ Header (Beats active) → title block → list on the same underglow stage → f
 
 1. **Glossary + docs** — add the new terms (below) and update CLAUDE.md / 01 / 05 / 06 for
    the decisions in section 1. *(Done 2026-12-01.)*
+> **Status 2026-12-02:** tasks 2–12 are built, with two gaps: the Space Grotesk font file is
+> not self-hosted yet (task 2), and the code rename (`pulse` → Beat It in package name,
+> storage keys) was left for its own task. The `Mixer` component was not split out — the
+> mixer markup lives in `SequencerPage`. Answers chosen for §10 are recorded there.
+
 2. **Tokens + fonts** — new color tokens, Space Grotesk self-hosted, page background.
    Old Pastel tokens removed once nothing reads them.
 3. **App shell** — header (logo placeholder, nav, user menu), footer, `/beats` route,
@@ -308,11 +313,17 @@ means the **step selection**.
 
 ## 10. Open questions for Adi
 
-1. **Previewing a beat on the Beats page:** should it stop whatever is playing on Home,
-   and is it OK to extend `AudioEngine` so it can play a pattern other than the Home one?
-2. **Unsaved changes:** the old header showed "· unsaved". Where should that live now —
-   in the BEAT display (e.g. a dot or "EDITED"), or as part of the app-state UX work?
-3. **Tempo knob behaviour:** knob only, or knob plus click-to-type on the BPM display?
+Answers 1–3 were chosen during the 2026-12-02 build so the work could finish overnight.
+Each is easy to change — Adi to confirm or overrule.
+
+1. **Previewing a beat on the Beats page.** *Built without changing `AudioEngine`:* a preview
+   stops Home playback, loads the saved pattern and tempo into the engine through its existing
+   `loadPattern` / `setBpm` / `play`, and Home puts its own pattern back when it is next shown.
+   Leaving the Beats page stops the preview.
+2. **Unsaved changes.** *Shown in the BEAT display* as "· Edited" next to the title, only
+   when there is a saved beat to differ from.
+3. **Tempo knob behaviour.** *Knob only* (drag, scroll, arrows ±1, Page ±10, double-click
+   resets to 118). The ± steppers are gone.
 4. **Logo, footer links and the display name** in the user menu are placeholders.
 5. **Rename scope:** "Beat It" in the UI only for now, or also the Angular project,
    package name and server? (The project was just renamed to `pulse` in PR #18.)

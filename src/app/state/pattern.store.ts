@@ -37,7 +37,7 @@ export class PatternStore {
    * Returns whether the state was applied.
    */
   loadSaved(saved: SavedState): boolean {
-    const tracks = applySaved(saved.tracks);
+    const tracks = tracksFromSaved(saved.tracks);
     if (!tracks) return false;
 
     this._tracks.set(tracks);
@@ -127,8 +127,10 @@ export class PatternStore {
 /**
  * Rebuild tracks from validated saved state (voice + steps + settings).
  * Returns null when the shape doesn't fit — caller keeps the default kit.
+ * Exported for the Beats page's preview, which plays a saved beat without
+ * putting it on the grid.
  */
-function applySaved(saved: SavedTrack[]): Track[] | null {
+export function tracksFromSaved(saved: SavedTrack[]): Track[] | null {
   if (!Array.isArray(saved) || saved.length !== TRACK_COUNT) return null;
   const tracks: Track[] = [];
   for (const s of saved) {

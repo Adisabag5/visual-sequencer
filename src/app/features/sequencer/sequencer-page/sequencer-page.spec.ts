@@ -2,27 +2,37 @@ import { TestBed } from '@angular/core/testing';
 import { SequencerPage } from './sequencer-page';
 
 describe('SequencerPage', () => {
-  it('renders the Pulse header', async () => {
+  beforeEach(() => localStorage.clear());
+
+  it('composes the mixer: control panel, presets row and grid', async () => {
     const fixture = TestBed.createComponent(SequencerPage);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Pulse');
+
+    const mixer = el.querySelector('section[aria-label="Mixer"]');
+    expect(mixer?.querySelector('app-control-panel')).not.toBeNull();
+    expect(mixer?.querySelector('app-presets-row')).not.toBeNull();
+    expect(mixer?.querySelector('app-grid')).not.toBeNull();
   });
 
-  it('composes kit panel, transport, grid and visualizer', async () => {
+  it('has no Kit panel, Library panel or visualizer any more', async () => {
     const fixture = TestBed.createComponent(SequencerPage);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('app-kit-panel')).not.toBeNull();
-    expect(el.querySelector('app-transport-bar')).not.toBeNull();
-    expect(el.querySelector('app-grid')).not.toBeNull();
-    expect(el.querySelector('app-visualizer')).not.toBeNull();
+
+    expect(el.querySelector('app-kit-panel')).toBeNull();
+    expect(el.querySelector('app-library-panel')).toBeNull();
+    expect(el.querySelector('app-visualizer')).toBeNull();
   });
 
-  it('shows the active kit in the header meta label', async () => {
+  it('starts on the default kit', async () => {
     const fixture = TestBed.createComponent(SequencerPage);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Musical 8 · 8 · 16');
+    const musical = [...el.querySelectorAll('app-presets-row button')].find((b) =>
+      b.textContent?.includes('Musical 8'),
+    );
+
+    expect(musical?.getAttribute('aria-pressed')).toBe('true');
   });
 });

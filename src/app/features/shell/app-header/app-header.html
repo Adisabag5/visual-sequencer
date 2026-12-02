@@ -1,0 +1,27 @@
+<header class="app-header">
+  <a routerLink="/" class="brand" aria-label="Beat It home">
+    <!-- Placeholder until the logo is chosen. -->
+    <span class="logo-slot" aria-hidden="true">LOGO</span>
+    <span class="brand-name">Beat It</span>
+  </a>
+
+  <nav class="main-nav" aria-label="Main">
+    <a
+      routerLink="/"
+      routerLinkActive="is-active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      class="nav-link"
+      >Home</a
+    >
+    <a
+      routerLink="/beats"
+      routerLinkActive="is-active"
+      ariaCurrentWhenActive="page"
+      class="nav-link"
+      >Beats</a
+    >
+  </nav>
+
+  <app-user-menu class="user-slot" />
+</header>

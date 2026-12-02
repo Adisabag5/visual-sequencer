@@ -1,4 +1,4 @@
-/* Save sits beside Clear, so it wears the same white pill. */
+/* Save, and the inline title field the first save asks for — mixer hardware. */
 :host {
   display: flex;
   align-items: center;
@@ -6,24 +6,7 @@
 }
 
 .save-btn {
-  height: 42px;
-  padding: 0 20px;
-  border-radius: 9999px;
-  background: #fff;
-  border: 1px solid var(--ring-cell);
-  box-shadow: var(--shadow-btn);
-  color: var(--color-btn);
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.06em;
   text-transform: uppercase;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 
 /* The inline title field replaces the button in place — no overlay, no modal. */
@@ -34,36 +17,36 @@
 }
 
 .save-title-input {
-  width: 190px;
-  height: 42px;
-  padding: 0 14px;
-  border-radius: 9999px;
-  border: 1px solid var(--ring-field);
-  background: var(--field-bg);
+  width: 180px;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-neon);
+  background: var(--color-lcd);
+  box-shadow: var(--shadow-lcd);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
 
   &::placeholder {
-    color: var(--color-slot-num);
+    color: var(--color-faint);
   }
 
   &:focus {
     outline: none;
-    border-color: var(--color-eyebrow);
-    box-shadow: 0 0 0 3px var(--ring-mute);
   }
 }
 
 .save-icon-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 9999px;
-  border: 1px solid var(--ring-cell);
-  background: #fff;
-  box-shadow: var(--shadow-btn);
-  color: var(--color-btn);
-  font-family: var(--font-sans);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--color-edge-strong);
+  background: var(--key-bg);
+  box-shadow: var(--shadow-key);
+  color: var(--color-silver);
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
@@ -78,13 +61,14 @@
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
-  color: var(--color-green);
+  white-space: nowrap;
+  color: var(--color-neon-soft);
 }
 
 .save-count {
-  color: var(--color-mono);
+  color: var(--color-dim);
 }
 
 .save-note-error {
-  color: var(--color-amber);
+  color: var(--color-neon-soft);
 }

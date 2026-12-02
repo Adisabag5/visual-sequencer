@@ -1,13 +1,52 @@
-/* Grid — ruler slot colors (amber under the playhead beats the muted beat violet). */
+/* The well that holds the tracks (07 §4.3). --mixer-columns is shared with the rows. */
+:host {
+  --mixer-columns: 76px 190px 52px minmax(0, 1fr);
+
+  display: flex;
+  flex-direction: column;
+  padding: 8px 18px 12px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-header-line);
+  background: var(--color-well);
+  box-shadow: var(--shadow-well);
+}
+
+.grid-head {
+  display: grid;
+  grid-template-columns: var(--mixer-columns);
+  gap: 18px;
+  align-items: end;
+  padding: 6px 0 8px;
+
+  .panel-label {
+    letter-spacing: 0.14em;
+    color: var(--color-faint);
+  }
+}
+
+.ruler {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ruler-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
 
 .ruler-slot {
-  color: transparent;
-}
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: center;
+  color: var(--color-faint);
 
-.ruler-slot.ruler-beat {
-  color: var(--color-mono);
-}
+  &.ruler-beat {
+    color: var(--color-silver);
+  }
 
-.ruler-slot.ruler-playhead {
-  color: var(--color-amber);
+  &.ruler-playhead {
+    color: var(--color-neon-soft);
+  }
 }
