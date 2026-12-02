@@ -267,9 +267,10 @@ Header (Beats active) → title block → list on the same underglow stage → f
 
 1. **Glossary + docs** — add the new terms (below) and update CLAUDE.md / 01 / 05 / 06 for
    the decisions in section 1. *(Done 2026-12-01.)*
-> **Status 2026-12-02:** tasks 2–12 are built, with two gaps: the Space Grotesk font file is
-> not self-hosted yet (task 2), and the code rename (`pulse` → Beat It in package name,
-> storage keys) was left for its own task. The `Mixer` component was not split out — the
+> **Status 2026-12-02:** tasks 2–12 are built. Follow-up the same day: Space Grotesk is
+> self-hosted, the code is renamed (package/project `beat-it`, storage keys `beatit.*` with a
+> read-once fallback to `pulse.*`), and narrow screens keep the same mixer, tightened
+> (Adi's call: no separate phone design) — each track's pads move under its controls. The `Mixer` component was not split out — the
 > mixer markup lives in `SequencerPage`. Answers chosen for §10 are recorded there.
 
 2. **Tokens + fonts** — new color tokens, Space Grotesk self-hosted, page background.
@@ -325,7 +326,10 @@ Each is easy to change — Adi to confirm or overrule.
 3. **Tempo knob behaviour.** *Knob only* (drag, scroll, arrows ±1, Page ±10, double-click
    resets to 118). The ± steppers are gone.
 4. **Logo, footer links and the display name** in the user menu are placeholders.
-5. **Rename scope:** "Beat It" in the UI only for now, or also the Angular project,
-   package name and server? (The project was just renamed to `pulse` in PR #18.)
-6. **Mobile:** the mixer scrolls sideways below ~1090px wide. A real phone layout is a
-   separate design pass.
+5. **Rename scope:** *Adi chose "app code only" (2026-12-02):* package, Angular project and
+   storage keys are `beat-it` / `beatit.*`; test tooling (`PULSE_*`, `pulse_e2e`) and the
+   server keep their names.
+6. **Mobile:** *Adi chose (2026-12-02) to keep the same structure, scaled down.* At 900px
+   and below each track's M/S, name and volume knob share a line with its 16 pads full-width
+   beneath; at 640px and below fonts, knobs, pads and spacing shrink further. On a 375px phone
+   a pad is about 16×30px — under the usual 44px touch target, a known trade-off.

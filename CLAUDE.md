@@ -15,9 +15,10 @@ to mobile later (PWA → Capacitor). Full spec in `claude-docs/01-overview.md`.
 
 **Redesign built (decided 2026-12-01, built 2026-12-02).** The product is named **Beat It**
 and the UI follows the mixer design in `claude-docs/07-beat-it-design-handoff.md`: the Kit
-panel, Library panel and visualizer are gone. Still open: the code keeps `pulse` as the
-project/package name and storage key (renaming the code is its own task), and Space Grotesk
-is not self-hosted yet (the UI font falls back to the system font until it is).
+panel, Library panel and visualizer are gone. The code is renamed too — package and Angular
+project `beat-it`, storage keys `beatit.*` (old `pulse.*` keys are still read once, so
+nobody loses a saved pattern). Test tooling keeps its old names (`PULSE_*` env vars, the
+`pulse_e2e` database).
 
 **Accounts (added 2026-08-22).** The app has a backend: `sequencer-server` (checked out
 locally at `~/DEV/nest-server`), a NestJS +

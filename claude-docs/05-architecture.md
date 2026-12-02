@@ -44,9 +44,9 @@ Why this is the highest-leverage decision for fast, safe agent work:
 ## Folder structure
 
 ```
-pulse/
+beat-it/
 ├─ public/
-│  └─ fonts/              # self-hosted Fredoka + Space Mono (offline/PWA); no audio assets — voices are synthesized
+│  └─ fonts/              # self-hosted Space Grotesk + Space Mono (offline/PWA); no audio assets — voices are synthesized
 ├─ src/
 │  ├─ app/
 │  │  ├─ core/                      # framework-free domain
