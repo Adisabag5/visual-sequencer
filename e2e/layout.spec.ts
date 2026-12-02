@@ -47,8 +47,9 @@ async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
 
-    const pad = box(document.querySelector('app-step-pad button')!);
-    if (pad.height < 14) problems.push(`pads ${Math.round(pad.height)}px tall`);
+    const pads = [...document.querySelectorAll('app-step-pad button')].map(box);
+    if (pads[0].height < 14) problems.push(`pads ${Math.round(pads[0].height)}px`);
+    if (pads.some((p) => Math.abs(p.width - p.height) > 0.5)) problems.push('a pad is not square');
 
     return [...new Set(problems)];
   });
