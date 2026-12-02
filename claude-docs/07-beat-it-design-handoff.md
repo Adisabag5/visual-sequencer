@@ -333,8 +333,11 @@ Each is easy to change — Adi to confirm or overrule.
    screen, one view, no scrolling either way.* The app frame is zoomed to the window
    (`shared/viewport/viewport.ts`), so fonts, pads, knobs and spacing all scale together,
    and the frame stretches to the screen's shape so the track rows and pads fill it. Three
-   arrangements by shape: **wide** (laptops, desktops, ultrawides, iPad landscape — canvas
-   1200×700), **portrait** (phones and iPads upright — 390×760; each track on two lines,
-   pads full width), **short** (phones on their side, under 600 px tall — 1000×480; no
-   footer, panel labels off). The Beats page pages (5 / 4 / 3 rows) instead of scrolling.
-   Checked from 360×740 to 3440×1440.
+   arrangements: **wide** (aspect ≥ 1 — canvas 900×700), **portrait** (aspect < 1.3 —
+   390×760; each track on two lines, pads full width), **short** (aspect ≥ 1.5 and under
+   600 px tall, i.e. phones on their side — 1000×440; no footer, panel labels off). Where
+   several suit, the one that shows largest wins; the wide/portrait switch sits where both
+   give the same zoom (aspect ≈ 1.18), so resizing never jumps. Track rows scale their M/S,
+   name and knob with the row's height (container query units), so nothing spills. The
+   Beats page pages (4 / 4 / 3 rows) instead of scrolling. Swept 240 sizes from 320×320 to
+   2600×1500: clean everywhere at or above phone size (≈ 360×600, or 600×360 on its side).
