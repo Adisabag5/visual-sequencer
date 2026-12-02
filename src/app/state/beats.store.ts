@@ -204,7 +204,7 @@ export class BeatsStore {
     const state: SavedState | null = this.storage.parse(beat.data);
 
     if (state === null || !this.pattern.loadSaved(state)) {
-      this._error.set('That beat could not be read. It may have been saved by a newer Pulse.');
+      this._error.set('That beat could not be read. It may have been saved by a newer Beat It.');
       this._status.set('error');
 
       return false;

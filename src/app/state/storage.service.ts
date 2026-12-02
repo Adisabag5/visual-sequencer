@@ -30,7 +30,12 @@ export interface SavedState {
   tracks: SavedTrack[];
 }
 
-const KEY = 'pulse.state';
+const KEY = 'beatit.state';
+/**
+ * The same v2 blob under the product's old name (renamed 2026-12-02). Read-only
+ * for migration; never written or deleted — the same rule as LEGACY_KEY.
+ */
+const PRE_RENAME_KEY = 'pulse.state';
 /** Pre-kit schema key. Read-only for migration; never written or deleted. */
 const LEGACY_KEY = 'pulse.state.v1';
 /**
@@ -39,7 +44,12 @@ const LEGACY_KEY = 'pulse.state.v1';
  * and putting a beat's own id inside it would be circular — and wrong the
  * moment the blob is loaded into a different beat.
  */
-const BEAT_KEY = 'pulse.currentBeat';
+const BEAT_KEY = 'beatit.currentBeat';
+/**
+ * The beat pointer under the old name. Read as a fallback, and removed on the
+ * next write: left behind, it would bring a beat back after Clear had let it go.
+ */
+const PRE_RENAME_BEAT_KEY = 'pulse.currentBeat';
 const DEBOUNCE_MS = 300;
 
 /** The fixed voice each v1 track index played, for v1 → v2 migration. */
@@ -67,6 +77,8 @@ export class StorageService {
   restore(): SavedState | null {
     const raw = readRaw(KEY);
     if (raw !== null) return this.parse(parseJson(raw));
+    const preRename = readRaw(PRE_RENAME_KEY);
+    if (preRename !== null) return this.parse(parseJson(preRename));
     const legacy = readRaw(LEGACY_KEY);
     if (legacy !== null) return this.parse(parseJson(legacy));
     return null;
@@ -100,6 +112,7 @@ export class StorageService {
    */
   rememberBeat(id: string | null): void {
     try {
+      localStorage.removeItem(PRE_RENAME_BEAT_KEY);
       if (id === null) localStorage.removeItem(BEAT_KEY);
       else localStorage.setItem(BEAT_KEY, id);
     } catch {
@@ -108,7 +121,7 @@ export class StorageService {
   }
 
   recallBeat(): string | null {
-    return readRaw(BEAT_KEY);
+    return readRaw(BEAT_KEY) ?? readRaw(PRE_RENAME_BEAT_KEY);
   }
 
   /** Debounced write. Callers pass domain values; the schema stays in here. */

@@ -9,7 +9,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "pulse": {
+    "beat-it": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -70,10 +70,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "pulse:build:production"
+              "buildTarget": "beat-it:build:production"
             },
             "development": {
-              "buildTarget": "pulse:build:development"
+              "buildTarget": "beat-it:build:development"
             }
           },
           "defaultConfiguration": "development"

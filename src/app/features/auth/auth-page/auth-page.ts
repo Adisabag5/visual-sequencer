@@ -32,7 +32,7 @@ export class AuthPage {
   readonly heading = computed(() => (this.isSignUp() ? 'Create your account' : 'Welcome back'));
   readonly submitLabel = computed(() => (this.isSignUp() ? 'Sign up' : 'Sign in'));
   readonly switchPrompt = computed(() =>
-    this.isSignUp() ? 'Already have an account?' : 'New to Pulse?',
+    this.isSignUp() ? 'Already have an account?' : 'New to Beat It?',
   );
   readonly switchAction = computed(() => (this.isSignUp() ? 'Sign in' : 'Create one'));
 

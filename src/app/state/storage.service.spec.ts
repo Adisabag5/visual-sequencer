@@ -45,7 +45,7 @@ describe('StorageService', () => {
     expect(restored?.tracks[0].voice).toBe('marimba');
     expect(restored?.tracks[0].vol).toBe(0.7);
     // Only schema fields are persisted — derived name/colors are not.
-    const raw = JSON.parse(localStorage.getItem('pulse.state')!) as Record<string, unknown>;
+    const raw = JSON.parse(localStorage.getItem('beatit.state')!) as Record<string, unknown>;
     expect(Object.keys((raw['tracks'] as object[])[0])).toEqual([
       'voice',
       'steps',
@@ -69,30 +69,30 @@ describe('StorageService', () => {
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
 
-    expect(svc.toSavedState(snapshot)).toEqual(JSON.parse(localStorage.getItem('pulse.state')!));
+    expect(svc.toSavedState(snapshot)).toEqual(JSON.parse(localStorage.getItem('beatit.state')!));
   });
 
   it('rejects a wrong schema version on the v2 key', () => {
-    localStorage.setItem('pulse.state', JSON.stringify({ version: 3, tracks: [] }));
+    localStorage.setItem('beatit.state', JSON.stringify({ version: 3, tracks: [] }));
     expect(svc.restore()).toBeNull();
   });
 
   it('rejects corrupt JSON', () => {
-    localStorage.setItem('pulse.state', '{not json');
+    localStorage.setItem('beatit.state', '{not json');
     expect(svc.restore()).toBeNull();
   });
 
   it('falls back an unknown voice id to kick', () => {
     const state = v2State();
     localStorage.setItem(
-      'pulse.state',
+      'beatit.state',
       JSON.stringify({ ...state, tracks: [{ ...state.tracks[0], voice: 'kazoo' }] }),
     );
     expect(svc.restore()?.tracks[0].voice).toBe('kick');
   });
 
   it('falls back an invalid activeKit to null', () => {
-    localStorage.setItem('pulse.state', JSON.stringify({ ...v2State(), activeKit: 'megakit' }));
+    localStorage.setItem('beatit.state', JSON.stringify({ ...v2State(), activeKit: 'megakit' }));
     expect(svc.restore()?.activeKit).toBeNull();
   });
 
@@ -130,8 +130,47 @@ describe('StorageService', () => {
   });
 
   it('prefers the v2 key over a lingering legacy save', () => {
-    localStorage.setItem('pulse.state', JSON.stringify(v2State({ bpm: 140 })));
+    localStorage.setItem('beatit.state', JSON.stringify(v2State({ bpm: 140 })));
     localStorage.setItem('pulse.state.v1', JSON.stringify({ version: 1, bpm: 60, tracks: [] }));
     expect(svc.restore()?.bpm).toBe(140);
+  });
+
+  describe('the Pulse → Beat It rename', () => {
+    it('restores a pattern saved under the old key', () => {
+      localStorage.setItem('pulse.state', JSON.stringify(v2State({ bpm: 133 })));
+
+      expect(svc.restore()?.bpm).toBe(133);
+      // read-only: the old key is left where it was
+      expect(localStorage.getItem('pulse.state')).not.toBeNull();
+    });
+
+    it('prefers the new key once something has been saved under it', () => {
+      localStorage.setItem('pulse.state', JSON.stringify(v2State({ bpm: 133 })));
+      localStorage.setItem('beatit.state', JSON.stringify(v2State({ bpm: 90 })));
+
+      expect(svc.restore()?.bpm).toBe(90);
+    });
+
+    it('recalls a beat id remembered under the old key', () => {
+      localStorage.setItem('pulse.currentBeat', 'b-42');
+
+      expect(svc.recallBeat()).toBe('b-42');
+    });
+
+    it('drops the old beat id on the next write, so Clear cannot bring it back', () => {
+      localStorage.setItem('pulse.currentBeat', 'b-42');
+
+      svc.rememberBeat(null);
+
+      expect(svc.recallBeat()).toBeNull();
+      expect(localStorage.getItem('pulse.currentBeat')).toBeNull();
+    });
+
+    it('writes only under the new key', () => {
+      svc.rememberBeat('b-7');
+
+      expect(localStorage.getItem('beatit.currentBeat')).toBe('b-7');
+      expect(localStorage.getItem('pulse.currentBeat')).toBeNull();
+    });
   });
 });

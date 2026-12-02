@@ -1,6 +1,6 @@
-# Pulse — Audio Engine Design
+# Beat It — Audio Engine Design
 
-> Document 3 of 7. The technical heart of Pulse.
+> Document 3 of 7. The technical heart of Beat It.
 > Status: **Decided** (Tone.js, wrapped; **synthesized voices**). Last updated 2026-07-02.
 > Sound source is **in-browser synthesis**, not samples (decided 2026-07-02) — the per-voice
 > synthesis math lives in `06-design-handoff.md` under "Audio engine".
@@ -8,7 +8,7 @@
 ## Why this doc exists
 
 A step sequencer lives or dies on **timing**. If the beat drifts or stutters, the
-product fails no matter how good it looks. This document fixes how Pulse keeps time,
+product fails no matter how good it looks. This document fixes how Beat It keeps time,
 plays sounds, applies per-step pitch, and feeds the visualizer — and isolates all
 of it from the Angular UI.
 
@@ -134,7 +134,7 @@ Idle vs active visualizer state follows `isPlaying`.
 
 ## Audio context unlock (browser requirement)
 
-Browsers start the `AudioContext` **suspended** until a user gesture. Pulse must
+Browsers start the `AudioContext` **suspended** until a user gesture. Beat It must
 call `unlock()` on the **first tap/click** (e.g. the play button) to resume it.
 This is the most common "no sound" bug, and is *especially* strict on iOS Safari —
 flagged again in the mobile doc.
