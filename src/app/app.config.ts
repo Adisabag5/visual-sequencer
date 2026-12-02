@@ -5,14 +5,15 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { routes } from './app.routes';
 import { authInterceptor } from './api/auth.interceptor';
 import { AudioEngine } from './audio/audio-engine';
-import { ToneAudioEngine } from './audio/tone-audio-engine';
+import { LazyAudioEngine } from './audio/lazy-audio-engine';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([authInterceptor])),
-    // The one place the Tone.js engine is chosen; everything else asks for the contract.
-    { provide: AudioEngine, useClass: ToneAudioEngine },
+    // The one place the engine is chosen; everything else asks for the contract.
+    // LazyAudioEngine fetches the Tone.js engine in its own chunk when sound is first needed.
+    { provide: AudioEngine, useClass: LazyAudioEngine },
   ],
 };

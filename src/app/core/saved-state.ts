@@ -88,11 +88,11 @@ export function decodeSnapshot(data: unknown): PatternSnapshot | null {
   const tracks = decodeTracks(data['tracks'], (i) => (version === 1 ? V1_VOICES[i] : 'kick'));
   if (tracks === null) return null;
 
-  const bpm = Number(data['bpm']);
+  const bpm = numberOr(data['bpm'], DEFAULT_BPM);
   const activeKit = version === 2 && isKitId(data['activeKit']) ? data['activeKit'] : null;
 
   return {
-    bpm: Number.isFinite(bpm) ? clamp(bpm, MIN_BPM, MAX_BPM) : DEFAULT_BPM,
+    bpm: clamp(bpm, MIN_BPM, MAX_BPM),
     activeKit,
     tracks,
   };
@@ -109,17 +109,28 @@ function decodeTracks(raw: unknown[], fallbackVoice: (index: number) => VoiceId)
 
     const voice = isVoiceId(track['voice']) ? track['voice'] : fallbackVoice(index);
     tracks.push({
-      ...createTrack(voice, clamp01(Number(track['vol']))),
+      ...createTrack(voice, clamp01(numberOr(track['vol'], 0))),
       muted: !!track['muted'],
       soloed: !!track['soloed'],
       steps: steps.map((step: unknown) => {
         const s = isRecord(step) ? step : {};
-        return { on: !!s['on'], pitch: clampPitch(Number(s['pitch'])) };
+        return { on: !!s['on'], pitch: clampPitch(numberOr(s['pitch'], 0)) };
       }),
     });
   }
 
   return tracks;
+}
+
+/**
+ * The one rule for a number in saved data: it must already be a finite number.
+ * Every version of the app wrote numbers as numbers, so anything else — null, a
+ * boolean, a string, blank or not — is damage, and gets the field's default
+ * rather than whatever `Number()` would make of it (`Number(null)` is 0, which
+ * would turn a corrupt tempo into the slowest one instead of the default).
+ */
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
