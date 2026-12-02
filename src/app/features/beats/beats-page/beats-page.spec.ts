@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { Beat } from '../../../api/api.types';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
-import { PreviewStore } from '../../../state/preview.store';
+import { SequencerStore } from '../../../state/sequencer.store';
 import { fitScreen, Viewport } from '../../../shared/viewport/viewport';
 import { BeatsPage } from './beats-page';
 
@@ -41,7 +41,12 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     remove: vi.fn().mockResolvedValue(true),
     rename: vi.fn(),
   };
-  const preview = { previewing: signal<string | null>(null), toggle: vi.fn(), stop: vi.fn() };
+  const sequencer = {
+    previewing: signal<string | null>(null),
+    togglePreview: vi.fn(),
+    stopPreview: vi.fn(),
+    loadBeat: vi.fn((beat: Beat) => beats.load(beat)),
+  };
 
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -49,7 +54,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
       provideRouter([]),
       { provide: AuthStore, useValue: auth },
       { provide: BeatsStore, useValue: beats },
-      { provide: PreviewStore, useValue: preview },
+      { provide: SequencerStore, useValue: sequencer },
       // a fixed laptop screen, so rows-per-page does not depend on the test window
       { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },
     ],
@@ -62,7 +67,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
       HTMLButtonElement | undefined;
 
-  return { fixture, el, auth, beats, preview, navigate, button };
+  return { fixture, el, auth, beats, sequencer, navigate, button };
 }
 
 describe('BeatsPage', () => {
@@ -86,7 +91,7 @@ describe('BeatsPage', () => {
   });
 
   it('loads straight onto Home when there is nothing to lose', async () => {
-    const { fixture, beats, navigate, button, preview } = setup({
+    const { fixture, beats, navigate, button, sequencer } = setup({
       signedIn: true,
       list: [beat('1', 'One')],
     });
@@ -94,7 +99,8 @@ describe('BeatsPage', () => {
 
     button('Load')!.click();
 
-    expect(preview.stop).toHaveBeenCalled();
+    // the sequencer store stops any preview as part of loading
+    expect(sequencer.loadBeat).toHaveBeenCalled();
     expect(beats.load).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
@@ -131,12 +137,12 @@ describe('BeatsPage', () => {
   });
 
   it('stops a preview when the page goes away', async () => {
-    const { fixture, preview } = setup({ signedIn: true });
+    const { fixture, sequencer } = setup({ signedIn: true });
     await fixture.whenStable();
 
     fixture.destroy();
 
-    expect(preview.stop).toHaveBeenCalled();
+    expect(sequencer.stopPreview).toHaveBeenCalled();
   });
 
   describe('paging instead of scrolling', () => {

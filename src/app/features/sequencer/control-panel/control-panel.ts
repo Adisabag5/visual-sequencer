@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, PITCH_RANGE } from '../../../core/constants';
 import { Knob } from '../../../shared/knob/knob';
 import { BeatsStore } from '../../../state/beats.store';
 import { PatternStore } from '../../../state/pattern.store';
 import { SelectionStore } from '../../../state/selection.store';
+import { SequencerStore } from '../../../state/sequencer.store';
 import { TransportStore } from '../../../state/transport.store';
 import { SaveControl } from '../save-control/save-control';
 
@@ -15,7 +16,7 @@ export function formatPitch(pitch: number, unit = 'st'): string {
 /**
  * The control panel (glossary, 07 §4.1): the strip of hardware controls at the
  * top of the mixer — Transport, Tempo, Step, Beat, and a reserved FX slot.
- * Reads the stores; emits intent so the page can drive the engine.
+ * Reads the stores; every action goes to the sequencer store.
  */
 @Component({
   selector: 'app-control-panel',
@@ -29,12 +30,7 @@ export class ControlPanel {
   protected readonly beats = inject(BeatsStore);
   private readonly pattern = inject(PatternStore);
   private readonly selection = inject(SelectionStore);
-
-  readonly togglePlay = output<void>();
-  readonly clearPattern = output<void>();
-  readonly bpmChange = output<number>();
-  /** A new pitch for the step selection. */
-  readonly pitchChange = output<number>();
+  protected readonly sequencer = inject(SequencerStore);
 
   protected readonly minBpm = MIN_BPM;
   protected readonly maxBpm = MAX_BPM;

@@ -98,6 +98,7 @@ own word. Added 2026-12-01.
 | **BPM** | Tempo in beats per minute. Default 118. | tempo (in code), speed, rate |
 | **Playhead** | The position currently sounding as playback advances across steps. | cursor, marker, position (alone) |
 | **Tick / Step trigger** | The event "step *n* of track *t* fired." Drives the audio and the playhead. | hit, pulse, fire (as a noun), event |
+| **Sequencer store** | The state-layer store every mixer action goes through (`SequencerStore`): it applies the action to the pattern, transport and selection stores, keeps the rules that tie them together, and is the only thing that drives the audio engine — including previews. | controller, facade, manager, mixer service |
 | **Scheduler** | The lookahead clock that queues step triggers ahead of time for tight timing. | timer, loop, clock (alone) |
 | **Voice instance** | A single playing instance of a voice. Fast retriggers create multiple instances. (Distinct from **voice**, the library sound itself.) | sound, instance (alone), node (alone) |
 

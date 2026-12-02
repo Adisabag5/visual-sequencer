@@ -28,13 +28,11 @@
     [anySoloed]="anySoloed()"
     [customize]="customize.on()"
     [selectedStep]="selectedOn($index)"
-    (stepToggle)="stepToggle.emit({ trackIndex: $index, stepIndex: $event })"
-    (muteToggle)="muteToggle.emit($index)"
-    (soloToggle)="soloToggle.emit($index)"
-    (volumeChange)="volumeChange.emit({ trackIndex: $index, value: $event })"
-    (pitchChange)="
-      pitchChange.emit({ trackIndex: $index, stepIndex: $event.stepIndex, pitch: $event.pitch })
-    "
-    (voiceChange)="voiceChange.emit({ trackIndex: $index, voice: $event })"
+    (stepToggle)="sequencer.toggleStep($index, $event)"
+    (muteToggle)="sequencer.toggleMute($index)"
+    (soloToggle)="sequencer.toggleSolo($index)"
+    (volumeChange)="sequencer.setVolume($index, $event)"
+    (pitchChange)="sequencer.setPadPitch($index, $event.stepIndex, $event.pitch)"
+    (voiceChange)="sequencer.setVoice($index, $event)"
   />
 }

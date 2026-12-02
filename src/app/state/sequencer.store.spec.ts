@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AudioEngine } from '../audio/audio-engine';
+import { Beat } from '../api/api.types';
+import { tracksFromKit } from '../core/kit';
+import { getKit } from '../core/kits';
+import { encodeSnapshot } from '../core/saved-state';
+import { FakeAudioEngine, provideFakeAudioEngine } from '../testing/fake-audio-engine';
+import { BeatsStore } from './beats.store';
+import { PatternStore } from './pattern.store';
+import { SelectionStore } from './selection.store';
+import { SequencerStore } from './sequencer.store';
+import { TransportStore } from './transport.store';
+
+function setup() {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [provideFakeAudioEngine(), provideHttpClient(), provideHttpClientTesting()],
+  });
+
+  const beat = (id: string, bpm = 128): Beat => ({
+    id,
+    userId: 'u',
+    collectionId: null,
+    title: `Beat ${id}`,
+    data: encodeSnapshot({ bpm, activeKit: 'club', tracks: tracksFromKit(getKit('club')) }),
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  });
+
+  return {
+    store: TestBed.inject(SequencerStore),
+    engine: TestBed.inject(AudioEngine) as FakeAudioEngine,
+    pattern: TestBed.inject(PatternStore),
+    transport: TestBed.inject(TransportStore),
+    selection: TestBed.inject(SelectionStore),
+    beats: TestBed.inject(BeatsStore),
+    beat,
+  };
+}
+
+/** Let the store's effects push to the engine and storage. */
+const flush = () => TestBed.tick();
+
+describe('SequencerStore', () => {
+  describe('the engine', () => {
+    it('follows the pattern and tempo', () => {
+      const { store, engine, pattern } = setup();
+      flush();
+      engine.loadPattern.mockClear();
+
+      store.toggleMute(0);
+      store.setBpm(131);
+      flush();
+
+      expect(engine.loadPattern).toHaveBeenLastCalledWith(pattern.tracks());
+      expect(engine.setBpm).toHaveBeenLastCalledWith(131);
+    });
+
+    it('plays and stops with the transport', async () => {
+      const { store, engine, transport } = setup();
+
+      await store.togglePlay();
+      expect(transport.isPlaying()).toBe(true);
+      expect(engine.unlock).toHaveBeenCalled();
+      expect(engine.play).toHaveBeenCalledTimes(1);
+
+      await store.togglePlay();
+      expect(transport.isPlaying()).toBe(false);
+      expect(engine.stop).toHaveBeenCalled();
+    });
+
+    it('hands the engine the pattern before the first tick, not after', async () => {
+      const { store, engine, pattern } = setup();
+      store.toggleMute(3); // no flush: the effect has not run yet
+
+      await store.togglePlay();
+
+      expect(engine.loadPattern).toHaveBeenLastCalledWith(pattern.tracks());
+    });
+  });
+
+  describe('pattern actions', () => {
+    it('toggling a step selects it and plays it once it is on', () => {
+      const { store, engine, pattern, selection } = setup();
+      const wasOn = pattern.tracks()[1].steps[2].on;
+
+      store.toggleStep(1, 2);
+
+      expect(pattern.tracks()[1].steps[2].on).toBe(!wasOn);
+      expect(selection.selected()).toEqual({ trackIndex: 1, stepIndex: 2 });
+      return Promise.resolve().then(() => {
+        expect(engine.audition).toHaveBeenCalledTimes(wasOn ? 0 : 1);
+      });
+    });
+
+    it('the pitch knob acts on the step selection', () => {
+      const { store, pattern } = setup();
+
+      store.setSelectionPitch(5); // nothing selected: ignored
+      store.setPadPitch(0, 0, 3);
+      store.setSelectionPitch(-4);
+
+      expect(pattern.tracks()[0].steps[0].pitch).toBe(-4);
+    });
+
+    it('Clear and loading a kit both let go of the current beat', () => {
+      const { store, beats } = setup();
+      const reset = vi.spyOn(beats, 'reset');
+
+      store.clear();
+      store.loadKit('lofi');
+
+      expect(reset).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('preview', () => {
+    it('plays a saved beat at its own tempo, stopping Home playback first', async () => {
+      const { store, engine, beat, transport } = setup();
+      await store.togglePlay();
+
+      expect(await store.preview(beat('a', 128))).toBe(true);
+
+      expect(transport.isPlaying()).toBe(false);
+      expect(engine.setBpm).toHaveBeenLastCalledWith(128);
+      expect(engine.play).toHaveBeenCalledTimes(2);
+      expect(store.previewing()).toBe('a');
+    });
+
+    it("puts Home's pattern back in the engine when it stops", async () => {
+      const { store, engine, beat, pattern, transport } = setup();
+      await store.preview(beat('a', 128));
+
+      store.stopPreview();
+      flush();
+
+      expect(store.previewing()).toBeNull();
+      expect(engine.loadPattern).toHaveBeenLastCalledWith(pattern.tracks());
+      expect(engine.setBpm).toHaveBeenLastCalledWith(transport.bpm());
+    });
+
+    it('toggles off when the same beat is pressed again, and switches to another', async () => {
+      const { store, beat } = setup();
+      const a = beat('a');
+
+      await store.togglePreview(a);
+      await store.togglePreview(beat('b'));
+      expect(store.previewing()).toBe('b');
+
+      await store.togglePreview(beat('b'));
+      expect(store.previewing()).toBeNull();
+    });
+
+    it('refuses data it cannot read, and plays nothing', async () => {
+      const { store, engine, beat } = setup();
+      const broken = { ...beat('x'), data: { version: 99 } };
+
+      expect(await store.preview(broken)).toBe(false);
+      expect(engine.play).not.toHaveBeenCalled();
+      expect(store.previewing()).toBeNull();
+    });
+
+    it('loading a beat stops its preview and puts it on the grid', async () => {
+      const { store, beat, pattern, transport } = setup();
+      await store.preview(beat('a', 97));
+
+      expect(store.loadBeat(beat('a', 97))).toBe(true);
+
+      expect(store.previewing()).toBeNull();
+      expect(pattern.activeKit()).toBe('club');
+      expect(transport.bpm()).toBe(97);
+    });
+  });
+});

@@ -1,7 +1,16 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideFakeAudioEngine } from '../../../testing/fake-audio-engine';
 import { SequencerPage } from './sequencer-page';
 
 describe('SequencerPage', () => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [provideFakeAudioEngine(), provideHttpClient(), provideHttpClientTesting()],
+    }),
+  );
+
   beforeEach(() => localStorage.clear());
 
   it('composes the mixer: control panel, presets row and grid', async () => {

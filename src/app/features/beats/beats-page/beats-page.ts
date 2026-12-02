@@ -8,12 +8,12 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { Beat } from '../../../api/api.types';
-import { Playhead } from '../../../audio/playhead';
 import { decodeSnapshot } from '../../../core/saved-state';
 import { LayoutName, Viewport } from '../../../shared/viewport/viewport';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
-import { PreviewStore } from '../../../state/preview.store';
+import { SequencerStore } from '../../../state/sequencer.store';
+import { TransportStore } from '../../../state/transport.store';
 import { BeatRow } from '../beat-row/beat-row';
 import { BeatSummary, summarize } from '../beat-summary';
 
@@ -36,8 +36,8 @@ const ROWS_PER_PAGE: Record<LayoutName, number> = { wide: 4, portrait: 4, short:
 export class BeatsPage {
   protected readonly auth = inject(AuthStore);
   protected readonly beats = inject(BeatsStore);
-  protected readonly preview = inject(PreviewStore);
-  protected readonly playhead = inject(Playhead);
+  protected readonly sequencer = inject(SequencerStore);
+  protected readonly transport = inject(TransportStore);
   private readonly router = inject(Router);
   private readonly viewport = inject(Viewport);
 
@@ -77,8 +77,8 @@ export class BeatsPage {
   constructor() {
     void this.fetch();
 
-    // Leaving the page stops a preview; Home reloads its own pattern into the engine.
-    inject(DestroyRef).onDestroy(() => this.preview.stop());
+    // Leaving the page stops a preview, which puts Home's pattern back in the engine.
+    inject(DestroyRef).onDestroy(() => this.sequencer.stopPreview());
   }
 
   /** Wait for the boot refresh to say who is signed in, then list their beats. */
@@ -114,7 +114,7 @@ export class BeatsPage {
   }
 
   protected onPreview(beat: Beat): void {
-    void this.preview.toggle(beat);
+    void this.sequencer.togglePreview(beat);
   }
 
   /** Load straight away, or ask first when it would discard unsaved work. */
@@ -147,7 +147,7 @@ export class BeatsPage {
     this._pendingDelete.set(null);
     if (!beat) return;
 
-    if (this.preview.previewing() === beat.id) this.preview.stop();
+    if (this.sequencer.previewing() === beat.id) this.sequencer.stopPreview();
     void this.beats.remove(beat.id);
   }
 
@@ -161,7 +161,6 @@ export class BeatsPage {
 
   /** Put the beat on the grid and go to Home, where it now is. */
   private load(beat: Beat): void {
-    this.preview.stop();
-    if (this.beats.load(beat)) void this.router.navigate(['/']);
+    if (this.sequencer.loadBeat(beat)) void this.router.navigate(['/']);
   }
 }
