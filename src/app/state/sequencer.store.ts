@@ -57,9 +57,15 @@ export class SequencerStore {
   /** What the engine should be holding right now. */
   private readonly sounding = computed(() => this._preview()?.snapshot ?? this.home());
 
+  // Split so each push follows only its own input: turning the tempo knob does not
+  // hand the engine the whole pattern again, and toggling a step does not reset the tempo.
+  private readonly soundingTracks = computed(() => this.sounding().tracks);
+  private readonly soundingBpm = computed(() => this.sounding().bpm);
+
   constructor() {
     // Effects push to the world outside signals — never back into state.
-    effect(() => this.syncEngine());
+    effect(() => this.engine.loadPattern(this.soundingTracks()));
+    effect(() => this.engine.setBpm(this.soundingBpm()));
     // Auto-save (debounced inside the service).
     effect(() => this.storage.save(this.home()));
   }
@@ -150,6 +156,27 @@ export class SequencerStore {
     return saved;
   }
 
+  /** Rename a saved beat; if it is the current beat, the mixer shows the new title. */
+  async renameBeat(id: string, title: string): Promise<boolean> {
+    const updated = await this.beatList.rename(id, title);
+    if (updated) this.currentBeat.renamed(updated);
+
+    return updated !== null;
+  }
+
+  /**
+   * Delete a saved beat. Its preview stops first, and if it is the current beat
+   * the grid is kept but let go of, so the next Save creates a new beat.
+   */
+  async deleteBeat(id: string): Promise<boolean> {
+    if (this.previewing() === id) this.stopPreview();
+
+    const deleted = await this.beatList.remove(id);
+    if (deleted) this.currentBeat.deleted(id);
+
+    return deleted;
+  }
+
   /** Put a saved beat on the grid (glossary: load). Returns false if it cannot be read. */
   loadBeat(beat: Beat): boolean {
     this.stopPreview();
@@ -199,14 +226,13 @@ export class SequencerStore {
   // ---- helpers -------------------------------------------------------------------
 
   /**
-   * Hand the engine what it should be playing. Called by the effect on every
-   * change, and directly before starting playback, so the first tick never
-   * plays a pattern the effect has not caught up with yet.
+   * Hand the engine what it should be playing, right now. The effects do the
+   * same on every change, but they run later; playback calls this first so the
+   * first tick never plays a pattern or tempo they have not caught up with yet.
    */
   private syncEngine(): void {
-    const { tracks, bpm } = this.sounding();
-    this.engine.loadPattern(tracks);
-    this.engine.setBpm(bpm);
+    this.engine.loadPattern(this.soundingTracks());
+    this.engine.setBpm(this.soundingBpm());
   }
 
   /** Set a step's pitch and play it at the new pitch. */

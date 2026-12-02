@@ -37,20 +37,17 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     error: signal(null),
     hasNext: signal(false),
     refresh: vi.fn().mockResolvedValue(undefined),
-    loadMore: vi.fn(),
-    // the real one fetches pages until it holds enough rows
-    ensureLoaded: vi.fn(async (count: number) => {
-      while (beats.beats().length < count && beats.hasNext()) await beats.loadMore();
-    }),
+    // the page asks for a row count; how the store fetches it is the store's spec
+    ensureLoaded: vi.fn().mockResolvedValue(undefined),
     load: vi.fn().mockReturnValue(true),
-    remove: vi.fn().mockResolvedValue(true),
-    rename: vi.fn(),
   };
   const sequencer = {
     previewing: signal<string | null>(null),
     togglePreview: vi.fn(),
     stopPreview: vi.fn(),
     loadBeat: vi.fn((beat: Beat) => beats.load(beat)),
+    renameBeat: vi.fn().mockResolvedValue(true),
+    deleteBeat: vi.fn().mockResolvedValue(true),
   };
 
   TestBed.resetTestingModule();
@@ -131,16 +128,17 @@ describe('BeatsPage', () => {
   });
 
   it('confirms before deleting', async () => {
-    const { fixture, el, beats, button } = setup({ signedIn: true, list: [beat('1', 'One')] });
+    const { fixture, el, sequencer, button } = setup({ signedIn: true, list: [beat('1', 'One')] });
     await fixture.whenStable();
 
     (el.querySelector('button[aria-label="Delete One"]') as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(el.textContent).toContain('cannot be undone');
-    expect(beats.remove).not.toHaveBeenCalled();
+    expect(sequencer.deleteBeat).not.toHaveBeenCalled();
 
     button('Delete')!.click();
-    expect(beats.remove).toHaveBeenCalledWith('1');
+    // the sequencer store also stops its preview and lets go of it if it is the current beat
+    expect(sequencer.deleteBeat).toHaveBeenCalledWith('1');
   });
 
   it('stops a preview when the page goes away', async () => {
@@ -178,20 +176,18 @@ describe('BeatsPage', () => {
       expect(el.textContent).toContain('Page 1 of 2');
     });
 
-    it('fetches the next server page when the held rows run out', async () => {
+    it('asks the list for every row of the next page before showing it', async () => {
       const { fixture, el, beats } = setup({ signedIn: true, list: many.slice(0, 5) });
       beats.total.set(7);
       beats.hasNext.set(true);
-      beats.loadMore.mockImplementation(async () => {
-        beats.beats.set(many);
-        beats.hasNext.set(false);
-      });
+      beats.ensureLoaded.mockImplementation(async () => beats.beats.set(many));
       await fixture.whenStable();
 
       (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
       await fixture.whenStable();
 
-      expect(beats.loadMore).toHaveBeenCalledTimes(1);
+      // page 2 of a four-row layout ends at row 8
+      expect(beats.ensureLoaded).toHaveBeenCalledWith(8);
       expect(el.querySelectorAll('app-beat-row').length).toBe(3);
     });
 

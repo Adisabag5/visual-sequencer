@@ -25,7 +25,7 @@
   @for (group of voiceGroups; track group.label) {
     <optgroup [label]="group.label">
       @for (voice of group.voices; track voice.id) {
-        <option [value]="voice.id" [selected]="voice.id === track().voice">
+        <option [value]="voice.id" [selected]="voice.id === voiceId()">
           {{ voice.name }}
         </option>
       }

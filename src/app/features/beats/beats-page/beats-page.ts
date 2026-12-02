@@ -145,8 +145,7 @@ export class BeatsPage {
     this._pendingDelete.set(null);
     if (!beat) return;
 
-    if (this.sequencer.previewing() === beat.id) this.sequencer.stopPreview();
-    void this.beatList.remove(beat.id);
+    void this.sequencer.deleteBeat(beat.id);
   }
 
   protected cancelDelete(): void {
@@ -154,7 +153,7 @@ export class BeatsPage {
   }
 
   protected onRename(beat: Beat, title: string): void {
-    void this.beatList.rename(beat.id, title);
+    void this.sequencer.renameBeat(beat.id, title);
   }
 
   /** Put the beat on the grid and go to Home, where it now is. */
