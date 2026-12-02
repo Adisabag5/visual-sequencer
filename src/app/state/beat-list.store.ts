@@ -2,7 +2,6 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api.client';
 import { Beat } from '../api/api.types';
-import { CurrentBeatStore } from './current-beat.store';
 import { messageFor } from './error-message';
 
 /** Where the listing got to. */
@@ -17,15 +16,14 @@ const LIST_MESSAGES = {
  * The beat list (glossary): the signed-in account's saved beats, as the Beats
  * page shows them — fetched a server page at a time, renamed and deleted here.
  *
- * Renaming or deleting the current beat has to show on the mixer too, so this
- * store tells the current-beat store. The dependency runs one way only: the
- * current beat knows nothing about the list, which the Beats page refreshes
- * every time it opens.
+ * It knows only about the list. Renaming or deleting the current beat has to
+ * show on the mixer too, but that is a rule between two stores, so it lives in
+ * the sequencer store: this one reports what happened, and the sequencer store
+ * tells the current beat.
  */
 @Injectable({ providedIn: 'root' })
 export class BeatListStore {
   private readonly api = inject(ApiClient);
-  private readonly current = inject(CurrentBeatStore);
 
   private readonly _beats = signal<readonly Beat[]>([]);
   private readonly _total = signal<number | null>(null);
@@ -71,31 +69,31 @@ export class BeatListStore {
     }
   }
 
-  async rename(id: string, title: string): Promise<boolean> {
+  /** Rename a beat. Returns the beat as the server now has it, or null if it failed. */
+  async rename(id: string, title: string): Promise<Beat | null> {
     const trimmed = title.trim();
-    if (trimmed.length === 0) return false;
+    if (trimmed.length === 0) return null;
 
     try {
       const updated = await firstValueFrom(this.api.updateBeat(id, { title: trimmed }));
 
       this._beats.update((beats) => beats.map((beat) => (beat.id === id ? updated : beat)));
-      this.current.renamed(updated);
 
-      return true;
+      return updated;
     } catch (error) {
       this._error.set(messageFor(error, LIST_MESSAGES));
 
-      return false;
+      return null;
     }
   }
 
+  /** Delete a beat. Returns whether the server deleted it. */
   async remove(id: string): Promise<boolean> {
     try {
       await firstValueFrom(this.api.deleteBeat(id));
 
       this._beats.update((beats) => beats.filter((beat) => beat.id !== id));
       this._total.update((total) => (total === null ? null : Math.max(0, total - 1)));
-      this.current.deleted(id);
 
       return true;
     } catch (error) {

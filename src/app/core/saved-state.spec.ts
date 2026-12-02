@@ -95,6 +95,31 @@ describe('saved state', () => {
       expect(decodeSnapshot(saved({ bpm: 'fast' }))?.bpm).toBe(118);
     });
 
+    // Number() would read null, false and '' as 0 and true as 1 — a corrupt tempo
+    // would then restore at the slowest one (60) instead of the default.
+    it.each([null, true, false, '', ' ', '120', {}, [], NaN, Infinity])(
+      'treats a malformed tempo (%s) as missing',
+      (bpm) => {
+        expect(decodeSnapshot(saved({ bpm }))?.bpm).toBe(118);
+      },
+    );
+
+    it.each([null, true, '', '0.5', {}, NaN])(
+      'treats a malformed volume or pitch (%s) as missing',
+      (bad) => {
+        const state = encodeSnapshot(snapshot());
+        const decoded = decodeSnapshot({
+          ...state,
+          tracks: state.tracks.map((t, i) =>
+            i === 0 ? { ...t, vol: bad, steps: t.steps.map((s) => ({ ...s, pitch: bad })) } : t,
+          ),
+        });
+
+        expect(decoded?.tracks[0].vol).toBe(0);
+        expect(decoded?.tracks[0].steps.every((step) => step.pitch === 0)).toBe(true);
+      },
+    );
+
     it('migrates a v1 save — voices by track position, kit custom', () => {
       const decoded = decodeSnapshot({
         version: 1,

@@ -61,6 +61,24 @@ describe('SequencerStore', () => {
       expect(engine.setBpm).toHaveBeenLastCalledWith(131);
     });
 
+    it('follows the tempo and the pattern each on its own', () => {
+      const { store, engine } = setup();
+      flush();
+      engine.loadPattern.mockClear();
+      engine.setBpm.mockClear();
+
+      store.setBpm(125);
+      flush();
+      expect(engine.setBpm).toHaveBeenCalledWith(125);
+      expect(engine.loadPattern).not.toHaveBeenCalled();
+
+      engine.setBpm.mockClear();
+      store.toggleStep(0, 3);
+      flush();
+      expect(engine.loadPattern).toHaveBeenCalledTimes(1);
+      expect(engine.setBpm).not.toHaveBeenCalled();
+    });
+
     it('plays and stops with the transport', async () => {
       const { store, engine, transport } = setup();
 
@@ -182,6 +200,48 @@ describe('SequencerStore', () => {
 
       expect(await store.save()).toBe(false);
       expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('renaming the current beat shows the new title on the mixer', async () => {
+      const { store, currentBeat, beatList, beat } = setup();
+      const renamed = { ...beat('a'), title: 'New name' };
+      vi.spyOn(beatList, 'rename').mockResolvedValue(renamed);
+      const told = vi.spyOn(currentBeat, 'renamed');
+
+      expect(await store.renameBeat('a', 'New name')).toBe(true);
+      expect(beatList.rename).toHaveBeenCalledWith('a', 'New name');
+      expect(told).toHaveBeenCalledWith(renamed);
+    });
+
+    it('a failed rename leaves the current beat alone', async () => {
+      const { store, currentBeat, beatList } = setup();
+      vi.spyOn(beatList, 'rename').mockResolvedValue(null);
+      const told = vi.spyOn(currentBeat, 'renamed');
+
+      expect(await store.renameBeat('a', 'New name')).toBe(false);
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('deleting a beat stops its preview and lets go of it if it is the current beat', async () => {
+      const { store, currentBeat, beatList, beat, engine } = setup();
+      await store.preview(beat('a'));
+      engine.stop.mockClear();
+      vi.spyOn(beatList, 'remove').mockResolvedValue(true);
+      const told = vi.spyOn(currentBeat, 'deleted');
+
+      expect(await store.deleteBeat('a')).toBe(true);
+      expect(store.previewing()).toBeNull();
+      expect(engine.stop).toHaveBeenCalled();
+      expect(told).toHaveBeenCalledWith('a');
+    });
+
+    it('a failed delete keeps the current beat attached', async () => {
+      const { store, currentBeat, beatList } = setup();
+      vi.spyOn(beatList, 'remove').mockResolvedValue(false);
+      const told = vi.spyOn(currentBeat, 'deleted');
+
+      expect(await store.deleteBeat('a')).toBe(false);
+      expect(told).not.toHaveBeenCalled();
     });
 
     it('loading a beat stops its preview and puts it on the grid', async () => {

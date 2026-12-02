@@ -266,4 +266,25 @@ describe('CurrentBeatStore', () => {
       expect(h.store.beat()?.id).toBe('7');
     });
   });
+  it('shows a new title when the current beat is renamed elsewhere, and ignores others', async () => {
+    await h.store.save('Lo-fi');
+
+    h.store.renamed(beat({ id: '8', title: 'Someone else' }));
+    expect(h.store.beat()?.title).toBe('Lo-fi');
+
+    h.store.renamed(beat({ title: 'Renamed' }));
+    expect(h.store.beat()?.title).toBe('Renamed');
+  });
+
+  it('lets go of the current beat when it is deleted, and only then', async () => {
+    await h.store.save('Lo-fi');
+
+    h.store.deleted('8');
+    expect(h.store.beat()?.id).toBe('7');
+
+    h.store.deleted('7');
+    // the grid is untouched, but the next save must create rather than patch a dead row
+    expect(h.store.beat()).toBeNull();
+    expect(h.store.needsTitle()).toBe(true);
+  });
 });
