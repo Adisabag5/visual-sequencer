@@ -1,27 +1,46 @@
-/* Home: the mixer floating over its underglow (07 §3, §4). */
+/*
+ * Home: the mixer floating over its underglow (07 §3, §4), filling the page.
+ * Sizes are design px; the app frame's zoom fits them to the screen
+ * (shared/viewport), and the track rows take up whatever height is left.
+ */
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .page {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 32px 24px 40px;
-  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 24px 22px;
 }
 
 .mixer-stage {
-  margin: 24px 0 40px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.mixer-scroller {
+.mixer-holder {
   position: relative;
   z-index: 1;
-  overflow-x: auto;
-  border-radius: var(--radius-chassis);
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
 .mixer {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 18px;
-  padding: 22px;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px;
 }
 
 .screw {
@@ -33,45 +52,48 @@
 }
 
 .screw-tl {
-  top: 9px;
-  left: 9px;
+  top: 7px;
+  left: 7px;
 }
 
 .screw-tr {
-  top: 9px;
-  right: 9px;
+  top: 7px;
+  right: 7px;
 }
 
 .screw-bl {
-  bottom: 9px;
-  left: 9px;
+  bottom: 7px;
+  left: 7px;
 }
 
 .screw-br {
-  right: 9px;
-  bottom: 9px;
+  right: 7px;
+  bottom: 7px;
 }
 
-/* Phones and small tablets keep the same mixer, just tighter (07 §4, Adi 2026-12-02). */
-@media (width <= 900px) {
-  .mixer {
-    gap: 14px;
-    padding: 16px;
-  }
-}
-
-@media (width <= 640px) {
+:host-context(.layout-portrait) {
   .page {
-    padding: 12px 10px 24px;
-  }
-
-  .mixer-stage {
-    margin: 12px 0 24px;
+    padding: 8px 8px 10px;
   }
 
   .mixer {
-    gap: 12px;
-    padding: 12px 10px;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .screw {
+    display: none;
+  }
+}
+
+:host-context(.layout-short) {
+  .page {
+    padding: 8px 14px 10px;
+  }
+
+  .mixer {
+    gap: 8px;
+    padding: 10px 12px;
   }
 
   .screw {

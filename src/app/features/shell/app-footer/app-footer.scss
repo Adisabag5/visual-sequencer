@@ -1,6 +1,7 @@
 /* App footer (07 §6). */
 :host {
   display: block;
+  flex: none;
 }
 
 .app-footer {
@@ -14,9 +15,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 22px 24px;
+  padding: 12px 28px;
   font-size: 13px;
   color: var(--color-dim);
 }
@@ -44,4 +43,19 @@
 .footer-copy {
   font-family: var(--font-mono);
   font-size: 11px;
+}
+
+:host-context(.layout-portrait) .footer-inner {
+  gap: 8px 14px;
+  padding: 8px 14px;
+  font-size: 11px;
+}
+
+:host-context(.layout-portrait) .footer-nav {
+  gap: 14px;
+}
+
+/* Phones on their side have no height to spare. */
+:host-context(.layout-short) {
+  display: none;
 }

@@ -1,11 +1,22 @@
-/* One track (07 §4.3). The column template is shared with the grid header. */
+/*
+ * One track (07 §4.3). Rows share the grid's height equally; the pads stretch
+ * to fill their row, so they grow and shrink with the screen.
+ */
 :host {
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: var(--mixer-columns);
-  gap: 18px;
-  align-items: center;
-  padding: 7px 0;
+  gap: 16px;
+  align-items: stretch;
+  min-height: 0;
+  padding: 3px 0;
   border-top: 1px solid var(--color-line);
+}
+
+.ms,
+.name-cell,
+app-knob {
+  align-self: center;
 }
 
 .ms {
@@ -14,8 +25,8 @@
 }
 
 .ms-btn {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-radius: 8px;
   border: 1px solid var(--color-edge-strong);
@@ -69,46 +80,78 @@
 .pads {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
+  min-height: 0;
 }
 
 .pad-group {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
+  min-height: 0;
 }
 
-/* Narrow: M/S, name and volume on one line; the 16 pads full width beneath. */
-@media (width <= 900px) {
-  :host {
-    --knob-size-override: 34px;
+/* Upright phones: M/S, name and volume on one line, the 16 pads full width beneath. */
+:host-context(.layout-portrait) {
+  --knob-size-override: 22px;
 
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 8px 12px;
-    padding: 8px 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  padding: 3px 0;
+
+  .ms {
+    gap: 4px;
+  }
+
+  .ms-btn {
+    width: 22px;
+    height: 20px;
+    border-radius: 5px;
+    font-size: 9px;
+  }
+
+  .track-name {
+    font-size: 12px;
+  }
+
+  .track-category {
+    display: none;
   }
 
   .pads {
     grid-column: 1 / -1;
+    gap: 6px;
+  }
+
+  .pad-group {
+    gap: 2px;
   }
 }
 
-@media (width <= 640px) {
-  :host {
-    --knob-size-override: 30px;
-    --pad-height: 30px;
+:host-context(.layout-short) {
+  --knob-size-override: 26px;
 
-    gap: 6px 10px;
+  gap: 10px;
+  padding: 2px 0;
+
+  .ms {
+    gap: 4px;
   }
 
   .ms-btn {
-    width: 28px;
-    height: 28px;
-    font-size: 11px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 10px;
   }
 
   .track-name {
-    font-size: 14px;
+    font-size: 13px;
+  }
+
+  .track-category {
+    display: none;
   }
 
   .pads {

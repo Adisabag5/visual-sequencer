@@ -1,10 +1,11 @@
 /* One saved beat (07 §5). Rows wrap on narrow screens. */
 :host {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  padding: 14px 16px;
+  gap: 18px;
+  padding: 10px 14px;
   border-radius: var(--radius-menu);
   border: 1px solid transparent;
 }
@@ -98,7 +99,7 @@
 
 .cell {
   width: 6px;
-  height: 5px;
+  height: 4px;
   border-radius: 1px;
   background: var(--color-pad-off-bottom);
 
@@ -213,18 +214,105 @@
   }
 }
 
-@media (width <= 640px) {
-  :host {
-    gap: 12px 14px;
-    padding: 12px 10px;
-  }
+/* Upright phones: preview, title and actions on the first line; pattern and facts beneath. */
+:host-context(.layout-portrait) {
+  --hw-btn-height: 34px;
+  --hw-btn-pad: 10px;
+  --hw-btn-font: 11px;
+
+  display: grid;
+  grid-template-areas:
+    'play main main actions'
+    'pattern pattern facts facts';
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
+  gap: 8px 10px;
+  padding: 8px;
 
   .preview-btn {
-    width: 44px;
-    height: 44px;
+    grid-area: play;
+    width: 36px;
+    height: 36px;
+  }
+
+  .main {
+    grid-area: main;
+  }
+
+  .actions {
+    grid-area: actions;
+    gap: 4px;
+    margin-left: 0;
+  }
+
+  .pattern {
+    grid-area: pattern;
+    justify-self: start;
+    padding: 5px;
+  }
+
+  .facts,
+  .unreadable {
+    grid-area: facts;
+    align-self: center;
+  }
+
+  .title {
+    font-size: 14px;
+  }
+
+  .meta {
+    font-size: 11px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .cell {
+    width: 4px;
+    height: 3px;
   }
 
   .facts {
-    gap: 16px;
+    gap: 12px;
+
+    dd {
+      font-size: 12px;
+    }
+  }
+
+  .fact,
+  .fact-wide {
+    min-width: 0;
+  }
+
+  .fact .fact-bpm {
+    font-size: 14px;
+  }
+}
+
+:host-context(.layout-short) {
+  --hw-btn-height: 32px;
+
+  gap: 12px;
+  padding: 6px 10px;
+
+  .preview-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .title {
+    font-size: 14px;
+  }
+
+  .cell {
+    height: 3px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
   }
 }

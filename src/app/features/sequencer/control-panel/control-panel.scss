@@ -1,10 +1,11 @@
 /* The control panel (07 §4.1): a brushed-metal strip of sections. */
 :host {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: stretch;
   gap: 14px;
-  padding: 18px 20px;
+  padding: 12px 18px;
   border-radius: var(--radius-panel);
   border: 1px solid var(--color-edge);
   background: var(--panel-bg);
@@ -42,8 +43,8 @@
 .play-btn {
   display: grid;
   place-items: center;
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
   padding: 0;
   border-radius: 14px;
   border: 1px solid var(--color-edge-strong);
@@ -67,15 +68,15 @@
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
-  min-width: 112px;
-  height: 68px;
+  min-width: 104px;
+  height: 60px;
   padding: 0 14px;
   box-sizing: border-box;
 }
 
 .bpm-value {
   font-family: var(--font-mono);
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 700;
   line-height: 1;
   color: var(--color-neon);
@@ -146,17 +147,31 @@
   text-transform: uppercase;
 }
 
-@media (width <= 640px) {
-  :host {
-    --knob-size-override: 42px;
+/* Upright phones: two compact rows — transport, tempo, step; then the beat. */
+:host-context(.layout-portrait) {
+  --knob-size-override: 34px;
+  --knob-label-display: none;
+  --hw-btn-height: 36px;
+  --hw-btn-pad: 10px;
+  --hw-btn-font: 11px;
 
-    gap: 14px 16px;
-    padding: 12px;
+  gap: 8px 12px;
+  padding: 8px 10px;
+
+  .panel-label,
+  .step-hint,
+  .section-fx {
+    display: none;
   }
 
   .section {
+    gap: 0;
     padding-right: 0;
     border-right: 0;
+  }
+
+  .row {
+    gap: 6px;
   }
 
   .section-beat {
@@ -165,26 +180,93 @@
   }
 
   .play-btn {
-    width: 52px;
-    height: 52px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   .bpm-display {
-    min-width: 84px;
-    height: 52px;
-    padding: 0 10px;
+    min-width: 62px;
+    height: 40px;
+    padding: 0 8px;
   }
 
   .bpm-value {
-    font-size: 26px;
+    font-size: 20px;
+  }
+
+  .bpm-unit {
+    font-size: 7px;
   }
 
   .step-info {
-    max-width: 110px;
+    max-width: 78px;
   }
 
+  .step-name {
+    font-size: 11px;
+  }
+
+  .beat-display {
+    height: 36px;
+  }
+
+  .beat-title {
+    font-size: 12px;
+  }
+}
+
+/* Phones on their side: one low strip, labels off. */
+:host-context(.layout-short) {
+  --knob-size-override: 34px;
+  --knob-label-display: none;
+  --hw-btn-height: 36px;
+  --hw-btn-pad: 12px;
+  --hw-btn-font: 12px;
+
+  gap: 10px;
+  padding: 8px 12px;
+
+  .panel-label,
   .step-hint {
     display: none;
+  }
+
+  .section {
+    gap: 0;
+    padding-right: 10px;
+  }
+
+  .row {
+    gap: 8px;
+  }
+
+  .play-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .bpm-display {
+    min-width: 70px;
+    height: 40px;
+    padding: 0 8px;
+  }
+
+  .bpm-value {
+    font-size: 22px;
+  }
+
+  .beat-display {
+    height: 36px;
+  }
+
+  .fx-slot {
+    padding: 2px 6px;
   }
 }

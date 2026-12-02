@@ -57,7 +57,7 @@
           <p class="note">Nothing saved yet. Build a pattern on Home and hit Save.</p>
         }
 
-        @for (beat of beats.beats(); track beat.id) {
+        @for (beat of visible(); track beat.id) {
           <app-beat-row
             [beat]="beat"
             [summary]="summaryOf(beat)"
@@ -75,8 +75,28 @@
           <p class="note">Loading…</p>
         }
 
-        @if (beats.hasNext()) {
-          <button type="button" class="hw-btn more-btn" (click)="loadMore()">Load more</button>
+        @if (pageCount() > 1) {
+          <nav class="pager" aria-label="Pages">
+            <button
+              type="button"
+              class="hw-btn"
+              aria-label="Previous page"
+              [disabled]="page() === 0"
+              (click)="previousPage()"
+            >
+              ‹
+            </button>
+            <span class="pager-text">Page {{ page() + 1 }} of {{ pageCount() }}</span>
+            <button
+              type="button"
+              class="hw-btn"
+              aria-label="Next page"
+              [disabled]="page() >= pageCount() - 1 || beats.isListLoading()"
+              (click)="nextPage()"
+            >
+              ›
+            </button>
+          </nav>
         }
       }
     </section>

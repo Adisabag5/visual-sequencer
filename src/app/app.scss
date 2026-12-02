@@ -1,10 +1,28 @@
-/* App shell: header, the routed page, footer — the footer sits at the bottom of short pages. */
+/*
+ * The app is one frame that always fills the screen and never scrolls. The
+ * frame is drawn in design px and zoomed to the screen (shared/viewport): the
+ * zoom scales every font, pad and gap together, and the frame's own size in
+ * design px is the screen's shape, so flexible parts fill whatever is left.
+ */
 :host {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.frame {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  width: var(--frame-w);
+  height: var(--frame-h);
+  overflow: hidden;
+  zoom: var(--app-zoom);
 }
 
 .app-main {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-height: 0;
 }

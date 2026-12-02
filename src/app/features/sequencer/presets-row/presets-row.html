@@ -19,6 +19,7 @@
 <button
   type="button"
   class="hw-btn customize-btn"
+  aria-label="Customize"
   [attr.aria-pressed]="customize.on()"
   (click)="customize.toggle()"
 >
@@ -37,6 +38,6 @@
     <circle cx="10" cy="12" r="2" />
     <circle cx="18" cy="18" r="2" />
   </svg>
-  Customize
+  <span class="customize-text">Customize</span>
   <span class="hw-led" aria-hidden="true"></span>
 </button>

@@ -1,8 +1,17 @@
 /* Beat It auth — a hardware panel over the underglow. Tokens only. */
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .auth-page {
   display: grid;
+  flex: 1;
   place-items: center;
-  padding: 64px 24px;
+  min-height: 0;
+  padding: 24px;
   font-family: var(--font-sans);
 }
 
@@ -128,4 +137,41 @@
   font-weight: 600;
   cursor: pointer;
   text-decoration: underline;
+}
+
+:host-context(.layout-portrait) .auth-page {
+  padding: 16px 12px;
+}
+
+/* Phones on their side: the card has ~430 design px of height, so it tightens. */
+:host-context(.layout-short) {
+  .auth-page {
+    padding: 8px 24px;
+  }
+
+  .auth-card {
+    padding: 14px 22px;
+  }
+
+  .auth-heading {
+    margin: 2px 0 8px;
+    font-size: 20px;
+  }
+
+  .auth-sub {
+    display: none;
+  }
+
+  .auth-field {
+    height: 36px;
+    margin-bottom: 8px;
+  }
+
+  .auth-submit {
+    height: 38px;
+  }
+
+  .auth-switch {
+    margin-top: 8px;
+  }
 }

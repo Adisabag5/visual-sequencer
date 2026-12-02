@@ -76,6 +76,7 @@
 }
 
 .knob-label {
+  display: var(--knob-label-display, inline);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.14em;

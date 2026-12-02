@@ -158,8 +158,13 @@
 }
 
 /* ---------- Page ---------- */
+html,
 body {
-  min-height: 100dvh;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
   margin: 0;
   background: var(--color-page);
   color: var(--color-ink);
@@ -188,15 +193,15 @@ body {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 16px;
+  height: var(--hw-btn-height, 44px);
+  padding: 0 var(--hw-btn-pad, 16px);
   border-radius: var(--radius-control);
   border: 1px solid var(--color-edge-strong);
   background: var(--key-bg);
   box-shadow: var(--shadow-key);
   color: var(--color-silver);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--hw-btn-font, 13px);
   font-weight: 600;
   letter-spacing: 0.06em;
   white-space: nowrap;
