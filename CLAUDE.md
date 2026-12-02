@@ -105,6 +105,9 @@ locally; the server is what lets a person keep named beats across devices.
   the screen pages instead of scrolling, and keeps the reader's place by the first row on
   screen, not a page number (pages are cut differently per arrangement); it turns a page
   only once that page's rows are loaded. `e2e/layout.spec.ts` guards all of this.
+  **Browser zoom is deliberately not honoured** (Adi, 2026-12-02): zooming the browser
+  shrinks the CSS viewport and the fit scales the app back to fill the window. The
+  one-screen fit wins; do not "fix" this without asking.
 - Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
   mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
   glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.
