@@ -86,6 +86,13 @@ locally; the server is what lets a person keep named beats across devices.
   stylesheet files (component SCSS or `src/styles/`). Dynamic values cross into CSS
   only as CSS custom properties or classes set from the component class (host
   bindings / `[class.x]`); the rules that consume them live in the stylesheet.
+- **One screen, no scrolling, everything scales** (decided 2026-12-02). The app is one
+  frame zoomed to the window by `shared/viewport/viewport.ts`: sizes in stylesheets are
+  *design px* on a reference canvas (wide 1200×700, portrait 390×760, short 1000×480), and
+  the zoom scales fonts, pads and spacing together. Never add a page scroll or a fixed
+  max-width; let flexible parts (track rows, pads, the Beats list) fill the frame. Per-
+  arrangement tweaks go under `:host-context(.layout-portrait | .layout-short)`, never
+  viewport media queries. A list that can outgrow the screen pages instead of scrolling.
 - Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
   mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
   glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.

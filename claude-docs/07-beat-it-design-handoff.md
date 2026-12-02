@@ -269,8 +269,8 @@ Header (Beats active) → title block → list on the same underglow stage → f
    the decisions in section 1. *(Done 2026-12-01.)*
 > **Status 2026-12-02:** tasks 2–12 are built. Follow-up the same day: Space Grotesk is
 > self-hosted, the code is renamed (package/project `beat-it`, storage keys `beatit.*` with a
-> read-once fallback to `pulse.*`), and narrow screens keep the same mixer, tightened
-> (Adi's call: no separate phone design) — each track's pads move under its controls. The `Mixer` component was not split out — the
+> read-once fallback to `pulse.*`), and the whole app scales to the screen in one view with
+> no scrolling — see §10.6. The `Mixer` component was not split out — the
 > mixer markup lives in `SequencerPage`. Answers chosen for §10 are recorded there.
 
 2. **Tokens + fonts** — new color tokens, Space Grotesk self-hosted, page background.
@@ -329,7 +329,12 @@ Each is easy to change — Adi to confirm or overrule.
 5. **Rename scope:** *Adi chose "app code only" (2026-12-02):* package, Angular project and
    storage keys are `beat-it` / `beatit.*`; test tooling (`PULSE_*`, `pulse_e2e`) and the
    server keep their names.
-6. **Mobile:** *Adi chose (2026-12-02) to keep the same structure, scaled down.* At 900px
-   and below each track's M/S, name and volume knob share a line with its 16 pads full-width
-   beneath; at 640px and below fonts, knobs, pads and spacing shrink further. On a 375px phone
-   a pad is about 16×30px — under the usual 44px touch target, a known trade-off.
+6. **Mobile and every other screen:** *Adi chose (2026-12-02): everything bound to the
+   screen, one view, no scrolling either way.* The app frame is zoomed to the window
+   (`shared/viewport/viewport.ts`), so fonts, pads, knobs and spacing all scale together,
+   and the frame stretches to the screen's shape so the track rows and pads fill it. Three
+   arrangements by shape: **wide** (laptops, desktops, ultrawides, iPad landscape — canvas
+   1200×700), **portrait** (phones and iPads upright — 390×760; each track on two lines,
+   pads full width), **short** (phones on their side, under 600 px tall — 1000×480; no
+   footer, panel labels off). The Beats page pages (5 / 4 / 3 rows) instead of scrolling.
+   Checked from 360×740 to 3440×1440.

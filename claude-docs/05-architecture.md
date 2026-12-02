@@ -217,5 +217,8 @@ playback first, and leaving the Beats page stops the preview. (Adi to confirm â€
 - The mixer markup lives in `SequencerPage`; there is no separate `Mixer` component.
 - New stores: `SelectionStore` (step selection), `CustomizeStore` (customize mode),
   `PreviewStore` (preview). `tracksFromSaved` is exported from `pattern.store.ts` for it.
+- `shared/viewport/viewport.ts` fits the app to the window: it picks the arrangement
+  (`wide` / `portrait` / `short`) and the zoom, which `App` puts on its host as a
+  `layout-*` class and the `--app-zoom` / `--frame-w` / `--frame-h` custom properties.
 - `ui-button` was removed; hardware buttons, LEDs and displays are global classes in
   `src/styles.css` (`.hw-btn`, `.hw-led`, `.lcd`, `.panel-label`, `.stage`, `.chassis`).
