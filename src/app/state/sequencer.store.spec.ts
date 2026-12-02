@@ -59,6 +59,24 @@ describe('SequencerStore', () => {
       expect(engine.setBpm).toHaveBeenLastCalledWith(131);
     });
 
+    it('follows the tempo and the pattern each on its own', () => {
+      const { store, engine } = setup();
+      flush();
+      engine.loadPattern.mockClear();
+      engine.setBpm.mockClear();
+
+      store.setBpm(125);
+      flush();
+      expect(engine.setBpm).toHaveBeenCalledWith(125);
+      expect(engine.loadPattern).not.toHaveBeenCalled();
+
+      engine.setBpm.mockClear();
+      store.toggleStep(0, 3);
+      flush();
+      expect(engine.loadPattern).toHaveBeenCalledTimes(1);
+      expect(engine.setBpm).not.toHaveBeenCalled();
+    });
+
     it('plays and stops with the transport', async () => {
       const { store, engine, transport } = setup();
 
