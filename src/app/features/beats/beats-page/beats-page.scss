@@ -115,3 +115,18 @@
   align-self: center;
   margin: 8px 0;
 }
+
+@media (width <= 640px) {
+  .page {
+    gap: 16px;
+    padding: 24px 10px;
+  }
+
+  .title {
+    font-size: 28px;
+  }
+
+  .list {
+    padding: 4px;
+  }
+}

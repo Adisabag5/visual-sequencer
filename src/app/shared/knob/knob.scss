@@ -11,16 +11,17 @@
   gap: 6px;
 }
 
+/* --knob-size-override lets a parent shrink its knobs on small screens. */
 :host(.knob-lg) {
-  --knob-size: 52px;
+  --knob-size: var(--knob-size-override, 52px);
 }
 
 :host(.knob-md) {
-  --knob-size: 42px;
+  --knob-size: var(--knob-size-override, 42px);
 }
 
 :host(.knob-sm) {
-  --knob-size: 40px;
+  --knob-size: var(--knob-size-override, 40px);
 }
 
 :host(.is-dim) {

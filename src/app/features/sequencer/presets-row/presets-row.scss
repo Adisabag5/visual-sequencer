@@ -31,3 +31,21 @@
   letter-spacing: 0;
   color: var(--color-ink);
 }
+
+@media (width <= 640px) {
+  :host {
+    gap: 8px;
+    padding: 0;
+  }
+
+  .presets-label {
+    flex-basis: 100%;
+  }
+
+  .preset-btn,
+  .customize-btn {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}

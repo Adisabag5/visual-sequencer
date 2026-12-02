@@ -77,3 +77,45 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
+
+/* Narrow: M/S, name and volume on one line; the 16 pads full width beneath. */
+@media (width <= 900px) {
+  :host {
+    --knob-size-override: 34px;
+
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 8px 0;
+  }
+
+  .pads {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (width <= 640px) {
+  :host {
+    --knob-size-override: 30px;
+    --pad-height: 30px;
+
+    gap: 6px 10px;
+  }
+
+  .ms-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .track-name {
+    font-size: 14px;
+  }
+
+  .pads {
+    gap: 8px;
+  }
+
+  .pad-group {
+    gap: 3px;
+  }
+}

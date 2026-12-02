@@ -50,3 +50,36 @@
     color: var(--color-neon-soft);
   }
 }
+
+/* Narrow: each track takes two lines, so the header keeps only the step numbers. */
+@media (width <= 900px) {
+  :host {
+    padding: 6px 12px 10px;
+  }
+
+  .grid-head {
+    grid-template-columns: minmax(0, 1fr);
+
+    .panel-label {
+      display: none;
+    }
+  }
+}
+
+@media (width <= 640px) {
+  :host {
+    padding: 4px 8px 8px;
+  }
+
+  .ruler {
+    gap: 8px;
+  }
+
+  .ruler-group {
+    gap: 3px;
+  }
+
+  .ruler-slot {
+    font-size: 9px;
+  }
+}

@@ -145,3 +145,46 @@
 .clear-btn {
   text-transform: uppercase;
 }
+
+@media (width <= 640px) {
+  :host {
+    --knob-size-override: 42px;
+
+    gap: 14px 16px;
+    padding: 12px;
+  }
+
+  .section {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .section-beat {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .play-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+  }
+
+  .bpm-display {
+    min-width: 84px;
+    height: 52px;
+    padding: 0 10px;
+  }
+
+  .bpm-value {
+    font-size: 26px;
+  }
+
+  .step-info {
+    max-width: 110px;
+  }
+
+  .step-hint {
+    display: none;
+  }
+}
