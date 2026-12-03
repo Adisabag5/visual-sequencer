@@ -37,8 +37,9 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     error: signal(null),
     hasNext: signal(false),
     refresh: vi.fn().mockResolvedValue(undefined),
-    // the page asks for a row count; how the store fetches it is the store's spec
-    ensureLoaded: vi.fn().mockResolvedValue(undefined),
+    // the page asks for a row count and hears whether it arrived; how the store
+    // fetches it is the store's spec
+    ensureLoaded: vi.fn<(count: number) => Promise<boolean>>().mockResolvedValue(true),
     load: vi.fn().mockReturnValue(true),
   };
   const sequencer = {
@@ -51,6 +52,8 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     deleteBeat: vi.fn().mockResolvedValue(true),
   };
 
+  const screen = signal(fitScreen(1440, 900));
+
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -61,7 +64,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
       { provide: CurrentBeatStore, useValue: beats },
       { provide: SequencerStore, useValue: sequencer },
       // a fixed laptop screen, so rows-per-page does not depend on the test window
-      { provide: Viewport, useValue: { fit: signal(fitScreen(1440, 900)) } },
+      { provide: Viewport, useValue: { fit: screen } },
     ],
   });
 
@@ -72,7 +75,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
       HTMLButtonElement | undefined;
 
-  return { fixture, el, auth, beats, sequencer, navigate, button };
+  return { fixture, el, auth, beats, sequencer, navigate, button, screen };
 }
 
 describe('BeatsPage', () => {
@@ -189,7 +192,10 @@ describe('BeatsPage', () => {
       const { fixture, el, beats } = setup({ signedIn: true, list: many.slice(0, 5) });
       beats.total.set(7);
       beats.hasNext.set(true);
-      beats.ensureLoaded.mockImplementation(async () => beats.beats.set(many));
+      beats.ensureLoaded.mockImplementation(async () => {
+        beats.beats.set(many);
+        return true;
+      });
       await fixture.whenStable();
 
       (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
@@ -198,6 +204,90 @@ describe('BeatsPage', () => {
       // page 2 of a four-row layout ends at row 8
       expect(beats.ensureLoaded).toHaveBeenCalledWith(8);
       expect(el.querySelectorAll('app-beat-row').length).toBe(3);
+    });
+
+    it('stays on the page when the next rows fail to arrive', async () => {
+      // the review's case: more beats on the server than held, and the fetch fails
+      const { fixture, el, beats } = setup({ signedIn: true, list: many.slice(0, 5) });
+      beats.total.set(7);
+      beats.hasNext.set(true);
+      beats.ensureLoaded.mockResolvedValue(false); // nothing new arrives
+      await fixture.whenStable();
+
+      (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(el.textContent).toContain('Page 1 of 2');
+      expect(el.querySelectorAll('app-beat-row').length).toBe(4);
+    });
+
+    it('keeps the first beat on screen when a resize changes the rows per page', async () => {
+      // the review's case: 21 saved, the first 20 held
+      const twenty = Array.from({ length: 20 }, (_, i) => beat(String(i + 1), `Beat ${i + 1}`));
+      const { fixture, el, beats, screen } = setup({ signedIn: true, list: twenty });
+      beats.total.set(21);
+      beats.hasNext.set(true);
+      screen.set(fitScreen(844, 390)); // phone on its side: three rows a page
+      await fixture.whenStable();
+
+      for (let i = 0; i < 5; i++) {
+        (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+      }
+      expect(el.textContent).toContain('Page 6 of 7'); // Beats 16–18
+      expect(beats.ensureLoaded).toHaveBeenLastCalledWith(18); // all held already
+
+      screen.set(fitScreen(1440, 900)); // four a page
+      await fixture.whenStable();
+
+      // page 6 of the wide cut would be Beat 21, which is not held: an empty page.
+      // Instead the page that holds Beat 16.
+      const titles = [...el.querySelectorAll('app-beat-row')].map((r) => r.textContent ?? '');
+      expect(titles).toHaveLength(4);
+      expect(titles.some((t) => t.includes('Beat 16'))).toBe(true);
+      expect(el.textContent).toContain('Page 4 of 6');
+    });
+
+    it('turns to the page after the one on screen when a resize lands mid-fetch', async () => {
+      // the review's case: 41 saved, the first 40 held
+      const forty = Array.from({ length: 40 }, (_, i) => beat(String(i + 1), `Beat ${i + 1}`));
+      const { fixture, el, beats, screen } = setup({ signedIn: true, list: forty });
+      beats.total.set(41);
+      beats.hasNext.set(true);
+      screen.set(fitScreen(844, 390)); // three rows a page
+      await fixture.whenStable();
+
+      for (let i = 0; i < 12; i++) {
+        (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+      }
+      expect(el.textContent).toContain('Page 13 of 14'); // Beats 37–39
+
+      // Next needs Beat 41, so it fetches — and the window widens before it answers
+      let arrive!: (ok: boolean) => void;
+      beats.ensureLoaded.mockImplementation(
+        () => new Promise<boolean>((resolve) => (arrive = resolve)),
+      );
+      (el.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      screen.set(fitScreen(1440, 900)); // four a page: Beats 37–40 are now on screen
+      await fixture.whenStable();
+      expect(el.textContent).toContain('Page 10 of 11');
+
+      beats.ensureLoaded.mockImplementation(async () => {
+        beats.beats.set([...forty, beat('41', 'Beat 41')]);
+        beats.hasNext.set(false);
+        return true;
+      });
+      arrive(true);
+      await new Promise((resolve) => setTimeout(resolve)); // the page fetches once more, for 41
+      await fixture.whenStable();
+
+      // the old destination (Beat 40) is on the page already on screen; Next goes past it
+      const titles = [...el.querySelectorAll('app-beat-row')].map((r) => r.textContent ?? '');
+      expect(titles).toHaveLength(1);
+      expect(titles[0]).toContain('Beat 41');
+      expect(el.textContent).toContain('Page 11 of 11');
+      expect(beats.ensureLoaded).toHaveBeenLastCalledWith(44);
     });
 
     it('has no pager when everything fits', async () => {

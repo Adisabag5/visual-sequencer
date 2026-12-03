@@ -96,13 +96,21 @@ locally; the server is what lets a person keep named beats across devices.
   frame zoomed to the window by `shared/viewport/viewport.ts`: sizes in stylesheets are
   *design px* on a reference canvas (wide 900×700, portrait 390×760, short 1000×440), and
   the zoom scales fonts, pads and spacing together. Of the arrangements that suit a
-  screen's shape, the one that shows largest wins, and the canvases are sized so switching
-  between them does not jump in size. Never add a page scroll or a fixed max-width; let
+  screen's shape, the one that shows largest wins, and every switch happens where both
+  arrangements give the same zoom, so resizing never jumps in size — in width *or*
+  height. Never decide an arrangement with a hard cut-off (a height, an aspect): that is
+  a jump. The short arrangement instead has a zoom cap (wide's zoom at 600px tall), past
+  which wide simply comes out larger. Never add a page scroll or a fixed max-width; let
   flexible parts (track rows, pads, the Beats list) fill the frame. Per-arrangement tweaks
   go under `:host-context(.layout-portrait | .layout-short)`, never viewport media queries.
   Anything inside a stretching row must scale with the row (track rows are size
   containers — use `cqh`), or a short screen will make it spill. A list that can outgrow
-  the screen pages instead of scrolling. `e2e/layout.spec.ts` guards all of this.
+  the screen pages instead of scrolling, and keeps the reader's place by the first row on
+  screen, not a page number (pages are cut differently per arrangement); it turns a page
+  only once that page's rows are loaded. `e2e/layout.spec.ts` guards all of this.
+  **Browser zoom is deliberately not honoured** (Adi, 2026-12-02): zooming the browser
+  shrinks the CSS viewport and the fit scales the app back to fill the window. The
+  one-screen fit wins; do not "fix" this without asking.
 - Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
   mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
   glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.
