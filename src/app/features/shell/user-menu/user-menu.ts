@@ -9,9 +9,6 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../../state/auth.store';
 
-/** What the session looks like from here — exposed on the host for styling and tests. */
-export type SessionView = 'restoring' | 'signed-in' | 'signed-out';
-
 /**
  * The user menu (glossary): the button at the right of the header and the menu
  * behind it. Signed out it offers Sign in; signed in it names the account and
@@ -47,12 +44,9 @@ export class UserMenu {
   /**
    * Three states, not two: on a reload the session is unknown until the boot
    * refresh answers, and showing "signed out" in that window is the wrong answer.
+   * Exposed on the host for styling and tests.
    */
-  readonly session = computed<SessionView>(() => {
-    if (this.auth.isRestoring()) return 'restoring';
-
-    return this.auth.isSignedIn() ? 'signed-in' : 'signed-out';
-  });
+  readonly session = this.auth.status;
 
   readonly triggerLabel = computed(() => {
     switch (this.session()) {

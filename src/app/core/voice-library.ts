@@ -1,15 +1,5 @@
 import { Category, VoiceDef, VoiceId } from './models';
 
-/** Category → track colors (claude-docs/06-design-handoff.md, v2). */
-export const CATEGORY_COLORS: Record<Category, { main: string; light: string }> = {
-  low: { main: '#9E86E8', light: '#C7B8F5' },
-  tonal: { main: '#3FA9E8', light: '#9AD8F2' },
-  snare: { main: '#7C66D6', light: '#B3A0EE' },
-  hat: { main: '#2FCB97', light: '#9BE8C8' },
-  perc: { main: '#EBA92E', light: '#F6D885' },
-  fx: { main: '#E86FA6', light: '#F4AECB' },
-};
-
 /** Category display labels (the voice picker's groups). */
 export const CATEGORY_LABELS: Record<Category, string> = {
   low: 'Low end',
@@ -63,9 +53,4 @@ export const VOICE_IDS = Object.keys(VOICE_LIBRARY) as readonly VoiceId[];
 /** Validate an untrusted id (e.g. from a stale save). */
 export function isVoiceId(id: unknown): id is VoiceId {
   return typeof id === 'string' && id in VOICE_LIBRARY;
-}
-
-/** A voice's colors, from its category. */
-export function voiceColors(voice: VoiceId): { main: string; light: string } {
-  return CATEGORY_COLORS[VOICE_LIBRARY[voice].category];
 }

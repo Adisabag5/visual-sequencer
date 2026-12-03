@@ -116,13 +116,12 @@ describe('PatternStore', () => {
     expect(track.muted).toBe(true);
   });
 
-  it('setVoice re-derives name and colors from the voice library', () => {
+  it('setVoice re-derives name and category from the voice library', () => {
     const store = TestBed.inject(PatternStore);
     store.setVoice(0, 'bell'); // tonal category
     const track = store.tracks()[0];
     expect(track.name).toBe('Bell');
-    expect(track.main).toBe('#3FA9E8');
-    expect(track.light).toBe('#9AD8F2');
+    expect(track.category).toBe('tonal');
   });
 
   it('setVoice marks the kit custom (activeKit null)', () => {

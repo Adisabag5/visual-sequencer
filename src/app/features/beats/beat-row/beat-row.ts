@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Beat } from '../../../api/api.types';
+import { MAX_TITLE_LENGTH } from '../../../core/constants';
 import { BeatSummary } from '../beat-summary';
-
-/** The maximum the server accepts for a beat title. */
-const MAX_TITLE = 100;
 
 /**
  * One saved beat on the Beats page (07 §5): preview button, title and meta, a
@@ -39,7 +37,7 @@ export class BeatRow {
   readonly rename = output<string>();
   readonly remove = output<void>();
 
-  readonly maxTitle = MAX_TITLE;
+  readonly maxTitle = MAX_TITLE_LENGTH;
 
   private readonly _renaming = signal(false);
   private readonly _draft = signal('');

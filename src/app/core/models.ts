@@ -1,6 +1,6 @@
 /** Domain types. Glossary names only (see claude-docs/02-glossary.md). */
 
-/** One of the six voice groups; decides a track's colors. */
+/** One of the six voice groups (the voice picker's sections). */
 export type Category = 'low' | 'tonal' | 'snare' | 'hat' | 'perc' | 'fx';
 
 /** Identifier of a voice in the voice library. */
@@ -55,21 +55,14 @@ export interface Track {
   voice: VoiceId;
   /** Display name — derived from the voice. Maintained by the store, never edited directly. */
   name: string;
-  /** The voice's category — derived; drives the `.cat-*` color classes in CSS. */
+  /** The voice's category — derived from the voice. */
   category: Category;
   steps: Step[];
   /** Per-track level, 0…1. */
   vol: number;
   muted: boolean;
   soloed: boolean;
-  /** Main accent color — derived from the voice's category. */
-  main: string;
-  /** Lighter accent color — derived from the voice's category. */
-  light: string;
 }
-
-/** The full pattern: every track and its settings. */
-export type Pattern = Track[];
 
 export type KitId = 'musical8' | 'club' | 'lofi';
 

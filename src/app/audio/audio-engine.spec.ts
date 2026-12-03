@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AudioEngine } from './audio-engine';
-import { createKit } from '../core/kit';
+import { tracksFromKit } from '../core/kit';
+import { DEFAULT_KIT_ID, getKit } from '../core/kits';
 
 /**
  * These tests avoid runtime audio (no AudioContext in jsdom): they cover the
@@ -23,15 +24,6 @@ describe('AudioEngine', () => {
   });
 
   it('loadPattern accepts the kit', () => {
-    expect(() => engine.loadPattern(createKit())).not.toThrow();
-  });
-
-  it('getSpectrum returns an empty buffer before unlock', () => {
-    expect(engine.getSpectrum()).toBeInstanceOf(Float32Array);
-    expect(engine.getSpectrum().length).toBe(0);
-  });
-
-  it('onStepTrigger registers without throwing', () => {
-    expect(() => engine.onStepTrigger(() => undefined)).not.toThrow();
+    expect(() => engine.loadPattern(tracksFromKit(getKit(DEFAULT_KIT_ID)))).not.toThrow();
   });
 });

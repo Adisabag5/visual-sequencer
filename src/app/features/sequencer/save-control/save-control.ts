@@ -9,14 +9,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { MAX_TITLE_LENGTH } from '../../../core/constants';
 import { AuthStore } from '../../../state/auth.store';
 import { BeatsStore } from '../../../state/beats.store';
 
 /** How long a confirmation stays up before the control returns to Save. */
 const CONFIRM_MS = 2200;
-
-/** The maximum the server accepts for a beat title. */
-const MAX_TITLE = 100;
 
 /**
  * Save, plus the inline title field the first save asks for.
@@ -41,7 +39,7 @@ export class SaveControl {
   private readonly _title = signal('');
   private confirmTimer?: ReturnType<typeof setTimeout>;
 
-  readonly maxTitle = MAX_TITLE;
+  readonly maxTitle = MAX_TITLE_LENGTH;
 
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
 

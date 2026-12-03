@@ -14,5 +14,8 @@ export const STEPS_PER_BEAT = 4;
 /** Indices 0…3, shared by the ruler and track rows for the 4×4 beat layout. */
 export const BEAT_INDICES: readonly number[] = Array.from({ length: STEPS_PER_BEAT }, (_, i) => i);
 
+/** The longest beat title the server accepts; keep in step with its DTO. */
+export const MAX_TITLE_LENGTH = 100;
+
 /** Mirrors the server's CreateUserDto rule; keep the two in step. */
 export const MIN_PASSWORD_LENGTH = 8;
