@@ -1,5 +1,13 @@
 <section class="section">
-  <span class="panel-label">Transport</span>
+  @if (sequencer.audioError(); as error) {
+    <!-- the label's own slot, so the strip keeps its size; the whole sentence is read out -->
+    <span class="panel-label audio-error" role="alert" [attr.title]="error">
+      <span aria-hidden="true">No sound · reload</span>
+      <span class="sr-only">{{ error }}</span>
+    </span>
+  } @else {
+    <span class="panel-label">Transport</span>
+  }
   <div class="row">
     <button
       type="button"

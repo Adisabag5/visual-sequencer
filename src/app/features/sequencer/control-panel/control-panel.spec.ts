@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -7,6 +8,7 @@ import { FakeAudioEngine, provideFakeAudioEngine } from '../../../testing/fake-a
 import { PatternStore } from '../../../state/pattern.store';
 import { SelectionStore } from '../../../state/selection.store';
 import { TransportStore } from '../../../state/transport.store';
+import { AUDIO_LOAD_FAILED } from '../../../state/sequencer.store';
 import { ControlPanel, formatPitch } from './control-panel';
 
 describe('formatPitch', () => {
@@ -96,5 +98,26 @@ describe('ControlPanel', () => {
     expect(el.querySelector('[data-testid="beat-display"]')?.textContent).toContain(
       'Not saved yet',
     );
+  });
+  it('says when the sound failed to load, in the Transport label, and clears it on success', async () => {
+    const { fixture, el } = render();
+    const engine = TestBed.inject(AudioEngine) as FakeAudioEngine;
+    engine.unlock.mockRejectedValueOnce(new Error('chunk failed'));
+    await fixture.whenStable();
+
+    const play = el.querySelector('button[aria-label="Play / Stop"]') as HTMLButtonElement;
+    play.click();
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    await fixture.whenStable();
+
+    const alert = el.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('No sound');
+    expect(alert.textContent).toContain(AUDIO_LOAD_FAILED);
+    expect(el.textContent).not.toContain('Transport');
+
+    play.click(); // retry, and this time it loads
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).toBeNull());
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Transport');
   });
 });

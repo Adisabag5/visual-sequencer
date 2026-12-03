@@ -49,6 +49,10 @@
           </div>
         }
 
+        @if (sequencer.audioError(); as error) {
+          <p class="note note-error" role="alert">{{ error }}</p>
+        }
+
         @if (beatList.error(); as error) {
           <p class="note note-error" role="alert">{{ error }}</p>
         }
