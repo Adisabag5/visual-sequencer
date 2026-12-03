@@ -13,23 +13,9 @@
         <span class="screw screw-bl" aria-hidden="true"></span>
         <span class="screw screw-br" aria-hidden="true"></span>
 
-        <app-control-panel
-          (togglePlay)="onTogglePlay()"
-          (clearPattern)="onClear()"
-          (bpmChange)="transport.setBpm($event)"
-          (pitchChange)="onSelectionPitch($event)"
-        />
-
-        <app-presets-row (loadKit)="onLoadKit($event)" />
-
-        <app-grid
-          (stepToggle)="onToggleStep($event)"
-          (muteToggle)="pattern.toggleMute($event)"
-          (soloToggle)="pattern.toggleSolo($event)"
-          (volumeChange)="pattern.setVolume($event.trackIndex, $event.value)"
-          (pitchChange)="onPadPitch($event)"
-          (voiceChange)="onVoiceChange($event.trackIndex, $event.voice)"
-        />
+        <app-control-panel />
+        <app-presets-row />
+        <app-grid />
       </section>
     </div>
   </div>

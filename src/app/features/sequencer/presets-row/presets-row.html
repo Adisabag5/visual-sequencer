@@ -5,7 +5,7 @@
     type="button"
     class="hw-btn preset-btn"
     [attr.aria-pressed]="pattern.activeKit() === kit.id"
-    (click)="loadKit.emit(kit.id)"
+    (click)="sequencer.loadKit(kit.id)"
   >
     <span class="hw-led" aria-hidden="true"></span>
     {{ kit.name }}

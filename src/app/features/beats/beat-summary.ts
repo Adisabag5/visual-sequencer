@@ -1,5 +1,5 @@
 import { getKit } from '../../core/kits';
-import { SavedState } from '../../state/storage.service';
+import { PatternSnapshot } from '../../core/saved-state';
 
 /** What a beat row shows about the pattern inside a beat (07 §5). */
 export interface BeatSummary {
@@ -12,7 +12,7 @@ export interface BeatSummary {
 }
 
 /** Summarise a beat's validated data, or null when it could not be read. */
-export function summarize(state: SavedState | null): BeatSummary | null {
+export function summarize(state: PatternSnapshot | null): BeatSummary | null {
   if (state === null) return null;
 
   const cells = state.tracks.map((track) => track.steps.map((step) => step.on));

@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DEFAULT_BPM, MAX_BPM, MIN_BPM, PITCH_RANGE } from '../../../core/constants';
+import { voiceOf } from '../../../core/voice-library';
 import { Knob } from '../../../shared/knob/knob';
-import { BeatsStore } from '../../../state/beats.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
 import { PatternStore } from '../../../state/pattern.store';
 import { SelectionStore } from '../../../state/selection.store';
+import { SequencerStore } from '../../../state/sequencer.store';
 import { TransportStore } from '../../../state/transport.store';
 import { SaveControl } from '../save-control/save-control';
 
@@ -15,7 +17,7 @@ export function formatPitch(pitch: number, unit = 'st'): string {
 /**
  * The control panel (glossary, 07 §4.1): the strip of hardware controls at the
  * top of the mixer — Transport, Tempo, Step, Beat, and a reserved FX slot.
- * Reads the stores; emits intent so the page can drive the engine.
+ * Reads the stores; every action goes to the sequencer store.
  */
 @Component({
   selector: 'app-control-panel',
@@ -26,15 +28,10 @@ export function formatPitch(pitch: number, unit = 'st'): string {
 })
 export class ControlPanel {
   protected readonly transport = inject(TransportStore);
-  protected readonly beats = inject(BeatsStore);
+  private readonly currentBeat = inject(CurrentBeatStore);
   private readonly pattern = inject(PatternStore);
   private readonly selection = inject(SelectionStore);
-
-  readonly togglePlay = output<void>();
-  readonly clearPattern = output<void>();
-  readonly bpmChange = output<number>();
-  /** A new pitch for the step selection. */
-  readonly pitchChange = output<number>();
+  protected readonly sequencer = inject(SequencerStore);
 
   protected readonly minBpm = MIN_BPM;
   protected readonly maxBpm = MAX_BPM;
@@ -51,7 +48,7 @@ export class ControlPanel {
     const step = track?.steps[ref.stepIndex];
     if (!track || !step) return null;
 
-    return { ...ref, name: track.name, pitch: step.pitch };
+    return { ...ref, name: voiceOf(track.voice).name, pitch: step.pitch };
   });
 
   protected readonly pitch = computed(() => this.selected()?.pitch ?? 0);
@@ -70,10 +67,10 @@ export class ControlPanel {
   protected readonly bpmText = computed(() => `${this.transport.bpm()} BPM`);
 
   /** What the BEAT display reads: the current beat's title, or that it is not saved yet. */
-  protected readonly beatTitle = computed(() => this.beats.currentBeat()?.title ?? 'Not saved yet');
+  protected readonly beatTitle = computed(() => this.currentBeat.beat()?.title ?? 'Not saved yet');
 
   /** Unsaved changes, shown only when there is a saved beat to differ from. */
   protected readonly edited = computed(
-    () => this.beats.currentBeat() !== null && this.beats.isDirty(),
+    () => this.currentBeat.beat() !== null && this.currentBeat.isDirty(),
   );
 }

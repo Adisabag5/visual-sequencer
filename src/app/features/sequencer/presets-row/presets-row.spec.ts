@@ -1,10 +1,18 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideFakeAudioEngine } from '../../../testing/fake-audio-engine';
 import { CustomizeStore } from '../../../state/customize.store';
 import { PatternStore } from '../../../state/pattern.store';
 import { PresetsRow } from './presets-row';
 
 describe('PresetsRow', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideFakeAudioEngine(), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
 
   function render() {
     const fixture = TestBed.createComponent(PresetsRow);
@@ -22,15 +30,13 @@ describe('PresetsRow', () => {
     expect(button('Club / Techno').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('emits the chosen kit', async () => {
+  it('loads the chosen kit', async () => {
     const { fixture, button } = render();
-    let chosen: string | undefined;
-    fixture.componentInstance.loadKit.subscribe((id) => (chosen = id));
     await fixture.whenStable();
 
     button('Lo-fi / Organic').click();
 
-    expect(chosen).toBe('lofi');
+    expect(TestBed.inject(PatternStore).activeKit()).toBe('lofi');
   });
 
   it('says "Custom kit" once a voice is swapped', async () => {

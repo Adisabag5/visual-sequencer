@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Track, VoiceId } from '../../../core/models';
+import { VoiceDef, VoiceId } from '../../../core/models';
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -37,7 +37,10 @@ const VOICE_GROUPS: readonly VoiceGroup[] = CATEGORY_ORDER.map((category) => ({
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VoicePicker {
-  readonly track = input.required<Track>();
+  /** The track's voice, which the dropdown shows as selected. */
+  readonly voiceId = input.required<VoiceId>();
+  /** That voice's name and category, already looked up by the track row. */
+  readonly voice = input.required<VoiceDef>();
   /** 1-based track number shown in the row. */
   readonly trackNumber = input.required<number>();
   readonly voiceChange = output<VoiceId>();

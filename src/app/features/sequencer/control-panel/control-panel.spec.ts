@@ -1,10 +1,14 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AudioEngine } from '../../../audio/audio-engine';
+import { FakeAudioEngine, provideFakeAudioEngine } from '../../../testing/fake-audio-engine';
 import { PatternStore } from '../../../state/pattern.store';
 import { SelectionStore } from '../../../state/selection.store';
 import { TransportStore } from '../../../state/transport.store';
+import { AUDIO_LOAD_FAILED } from '../../../state/sequencer.store';
 import { ControlPanel, formatPitch } from './control-panel';
 
 describe('formatPitch', () => {
@@ -20,7 +24,12 @@ describe('ControlPanel', () => {
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeAudioEngine(),
+      ],
     });
   });
 
@@ -41,15 +50,13 @@ describe('ControlPanel', () => {
     expect(slider('Tempo').getAttribute('aria-valuetext')).toBe('124 BPM');
   });
 
-  it('emits a new tempo from the knob', async () => {
+  it('sets the tempo from the knob', async () => {
     const { fixture, slider } = render();
-    const seen: number[] = [];
-    fixture.componentInstance.bpmChange.subscribe((v) => seen.push(v));
     await fixture.whenStable();
 
     slider('Tempo').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
-    expect(seen).toEqual([119]);
+    expect(TestBed.inject(TransportStore).bpm()).toBe(119);
   });
 
   it('dims the pitch knob until a step is picked, then names the step', async () => {
@@ -68,17 +75,20 @@ describe('ControlPanel', () => {
     expect(el.textContent).toContain('+3 st');
   });
 
-  it('emits play and clear', async () => {
+  it('plays, and clears the pattern', async () => {
     const { fixture, el } = render();
-    const seen: string[] = [];
-    fixture.componentInstance.togglePlay.subscribe(() => seen.push('play'));
-    fixture.componentInstance.clearPattern.subscribe(() => seen.push('clear'));
     await fixture.whenStable();
 
     (el.querySelector('button[aria-label="Play / Stop"]') as HTMLButtonElement).click();
     (el.querySelector('.clear-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
 
-    expect(seen).toEqual(['play', 'clear']);
+    expect((TestBed.inject(AudioEngine) as FakeAudioEngine).play).toHaveBeenCalled();
+    expect(TestBed.inject(TransportStore).isPlaying()).toBe(true);
+    const steps = TestBed.inject(PatternStore)
+      .tracks()
+      .flatMap((t) => t.steps);
+    expect(steps.some((s) => s.on)).toBe(false);
   });
 
   it('says the beat is not saved yet when there is no current beat', async () => {
@@ -88,5 +98,26 @@ describe('ControlPanel', () => {
     expect(el.querySelector('[data-testid="beat-display"]')?.textContent).toContain(
       'Not saved yet',
     );
+  });
+  it('says when the sound failed to load, in the Transport label, and clears it on success', async () => {
+    const { fixture, el } = render();
+    const engine = TestBed.inject(AudioEngine) as FakeAudioEngine;
+    engine.unlock.mockRejectedValueOnce(new Error('chunk failed'));
+    await fixture.whenStable();
+
+    const play = el.querySelector('button[aria-label="Play / Stop"]') as HTMLButtonElement;
+    play.click();
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    await fixture.whenStable();
+
+    const alert = el.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('No sound');
+    expect(alert.textContent).toContain(AUDIO_LOAD_FAILED);
+    expect(el.textContent).not.toContain('Transport');
+
+    play.click(); // retry, and this time it loads
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).toBeNull());
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Transport');
   });
 });

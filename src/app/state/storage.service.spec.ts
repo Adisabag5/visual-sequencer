@@ -1,25 +1,18 @@
 import { vi } from 'vitest';
-import { createTrack } from '../core/kit';
-import { SavedState, StorageService } from './storage.service';
+import { tracksFromKit } from '../core/kit';
+import { getKit } from '../core/kits';
+import { encodeSnapshot, PatternSnapshot } from '../core/saved-state';
+import { StorageService } from './storage.service';
 import { installLocalStorageMock } from '../testing/local-storage-mock';
 
-function v2State(overrides: Partial<SavedState> = {}): SavedState {
-  return {
-    version: 2,
-    bpm: 100,
-    activeKit: 'musical8',
-    tracks: [
-      {
-        voice: 'kick',
-        steps: [{ on: true, pitch: 0 }],
-        vol: 0.9,
-        muted: false,
-        soloed: false,
-      },
-    ],
-    ...overrides,
-  };
-}
+const snapshot = (bpm: number): PatternSnapshot => ({
+  bpm,
+  activeKit: 'club',
+  tracks: tracksFromKit(getKit('club')),
+});
+
+/** A valid blob as it sits in localStorage. */
+const blob = (bpm: number) => JSON.stringify(encodeSnapshot(snapshot(bpm)));
 
 describe('StorageService', () => {
   let svc: StorageService;
@@ -33,120 +26,72 @@ describe('StorageService', () => {
     expect(svc.restore()).toBeNull();
   });
 
-  it('round-trips a domain snapshot after the debounce', () => {
+  it('writes the saved-state format after the debounce, and reads it back', () => {
     vi.useFakeTimers();
-    svc.save({ bpm: 123, activeKit: 'club', tracks: [createTrack('marimba', 0.7)] });
-    vi.advanceTimersByTime(300);
-    vi.useRealTimers();
-    const restored = svc.restore();
-    expect(restored?.version).toBe(2);
-    expect(restored?.bpm).toBe(123);
-    expect(restored?.activeKit).toBe('club');
-    expect(restored?.tracks[0].voice).toBe('marimba');
-    expect(restored?.tracks[0].vol).toBe(0.7);
-    // Only schema fields are persisted — derived name/colors are not.
-    const raw = JSON.parse(localStorage.getItem('beatit.state')!) as Record<string, unknown>;
-    expect(Object.keys((raw['tracks'] as object[])[0])).toEqual([
-      'voice',
-      'steps',
-      'vol',
-      'muted',
-      'soloed',
-    ]);
-  });
-
-  it('hands the server the identical blob it writes to localStorage', () => {
-    // The server stores a beat's pattern as this exact shape. If the two ever
-    // diverged, a saved beat would restore differently from a local auto-save.
-    const snapshot = {
-      bpm: 123,
-      activeKit: 'club',
-      tracks: [createTrack('marimba', 0.7)],
-    } as const;
-
-    vi.useFakeTimers();
-    svc.save(snapshot);
+    svc.save(snapshot(123));
+    expect(localStorage.getItem('beatit.state')).toBeNull();
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
 
-    expect(svc.toSavedState(snapshot)).toEqual(JSON.parse(localStorage.getItem('beatit.state')!));
+    expect(JSON.parse(localStorage.getItem('beatit.state')!)).toEqual(
+      encodeSnapshot(snapshot(123)),
+    );
+    expect(new StorageService().restore()).toEqual(snapshot(123));
   });
 
-  it('rejects a wrong schema version on the v2 key', () => {
-    localStorage.setItem('beatit.state', JSON.stringify({ version: 3, tracks: [] }));
-    expect(svc.restore()).toBeNull();
+  it('reads storage once — every store restores from the same snapshot', () => {
+    localStorage.setItem('beatit.state', blob(100));
+    const first = svc.restore();
+    localStorage.setItem('beatit.state', blob(140));
+
+    expect(svc.restore()).toBe(first);
   });
 
-  it('rejects corrupt JSON', () => {
+  it('rejects corrupt JSON and blobs that do not decode', () => {
     localStorage.setItem('beatit.state', '{not json');
     expect(svc.restore()).toBeNull();
+
+    localStorage.setItem('beatit.state', JSON.stringify({ version: 3, tracks: [] }));
+    expect(new StorageService().restore()).toBeNull();
   });
 
-  it('falls back an unknown voice id to kick', () => {
-    const state = v2State();
-    localStorage.setItem(
-      'beatit.state',
-      JSON.stringify({ ...state, tracks: [{ ...state.tracks[0], voice: 'kazoo' }] }),
-    );
-    expect(svc.restore()?.tracks[0].voice).toBe('kick');
-  });
-
-  it('falls back an invalid activeKit to null', () => {
-    localStorage.setItem('beatit.state', JSON.stringify({ ...v2State(), activeKit: 'megakit' }));
-    expect(svc.restore()?.activeKit).toBeNull();
-  });
-
-  it('migrates a legacy v1 save — voices by index, activeKit null', () => {
+  it('reads a legacy v1 save and leaves its key in place', () => {
     localStorage.setItem(
       'pulse.state.v1',
       JSON.stringify({
         version: 1,
         bpm: 111,
         tracks: Array.from({ length: 8 }, () => ({
-          steps: [{ on: false, pitch: 0 }],
+          steps: Array.from({ length: 16 }, () => ({ on: false, pitch: 0 })),
           vol: 0.5,
-          muted: true,
+          muted: false,
           soloed: false,
         })),
       }),
     );
-    const restored = svc.restore();
-    expect(restored?.version).toBe(2);
-    expect(restored?.bpm).toBe(111);
-    expect(restored?.activeKit).toBeNull();
-    expect(restored?.tracks.map((t) => t.voice)).toEqual([
-      'kick',
-      'snare',
-      'clap',
-      'hatC',
-      'hatO',
-      'lowtom',
-      'cowbell',
-      'crash',
-    ]);
-    expect(restored?.tracks[0].muted).toBe(true);
-    // Migration must not delete the legacy key.
+
+    expect(svc.restore()?.bpm).toBe(111);
     expect(localStorage.getItem('pulse.state.v1')).not.toBeNull();
   });
 
-  it('prefers the v2 key over a lingering legacy save', () => {
-    localStorage.setItem('beatit.state', JSON.stringify(v2State({ bpm: 140 })));
+  it('prefers the current key over a lingering legacy save', () => {
+    localStorage.setItem('beatit.state', blob(140));
     localStorage.setItem('pulse.state.v1', JSON.stringify({ version: 1, bpm: 60, tracks: [] }));
+
     expect(svc.restore()?.bpm).toBe(140);
   });
 
   describe('the Pulse → Beat It rename', () => {
-    it('restores a pattern saved under the old key', () => {
-      localStorage.setItem('pulse.state', JSON.stringify(v2State({ bpm: 133 })));
+    it('restores a pattern saved under the old key, and leaves that key alone', () => {
+      localStorage.setItem('pulse.state', blob(133));
 
       expect(svc.restore()?.bpm).toBe(133);
-      // read-only: the old key is left where it was
       expect(localStorage.getItem('pulse.state')).not.toBeNull();
     });
 
     it('prefers the new key once something has been saved under it', () => {
-      localStorage.setItem('pulse.state', JSON.stringify(v2State({ bpm: 133 })));
-      localStorage.setItem('beatit.state', JSON.stringify(v2State({ bpm: 90 })));
+      localStorage.setItem('pulse.state', blob(133));
+      localStorage.setItem('beatit.state', blob(90));
 
       expect(svc.restore()?.bpm).toBe(90);
     });

@@ -8,11 +8,18 @@ interface LayoutSpec {
   name: LayoutName;
   width: number;
   height: number;
-  /** Does this arrangement suit a screen of this aspect (width ÷ height) and height (CSS px)? */
-  suits: (aspect: number, screenHeight: number) => boolean;
+  /** Does this arrangement suit a screen of this aspect (width ÷ height)? */
+  suits: (aspect: number) => boolean;
+  /** The largest this arrangement is ever drawn; beyond it another one takes over. */
+  maxZoom?: number;
 }
 
-/** Below this height (CSS px) a very wide screen is a phone on its side, not a monitor. */
+const WIDE = { width: 900, height: 700 };
+
+/**
+ * Around this height (CSS px) and below, a wide screen is a phone on its side
+ * or a squat window, and gets the short arrangement; above it, a monitor.
+ */
 const SHORT_SCREEN_HEIGHT = 600;
 
 /**
@@ -20,19 +27,26 @@ const SHORT_SCREEN_HEIGHT = 600;
  * canvases, and the app frame is zoomed so its canvas fills the screen.
  *
  * Where more than one suits a screen, the one that comes out largest wins (see
- * `fitScreen`). The canvases are sized so that the switch between `portrait` and
- * `wide` happens where both give the same zoom (aspect 900 ÷ 760 ≈ 1.18) — so
- * narrowing a window or rotating a tablet changes the arrangement without the
- * whole app suddenly jumping in size.
+ * `fitScreen`), and every switch happens where both arrangements give the same
+ * zoom — so resizing a window or rotating a device changes the arrangement
+ * without the whole app suddenly jumping in size:
+ *
+ * - `portrait` ↔ `wide` cross where their zooms meet (aspect 900 ÷ 760 ≈ 1.18).
+ * - `short` is capped at the zoom `wide` has at SHORT_SCREEN_HEIGHT. Below that
+ *   height it is the larger and wins; above it `wide` is, and takes over at the
+ *   exact zoom `short` was drawn at. No cut-off by height or aspect, so nothing
+ *   to jump at — and a tall monitor never gets the squat phone arrangement,
+ *   because `wide` outgrows the cap long before.
  */
 export const LAYOUTS: readonly LayoutSpec[] = [
-  { name: 'wide', width: 900, height: 700, suits: (aspect) => aspect >= 1 },
+  { name: 'wide', ...WIDE, suits: (aspect) => aspect >= 1 },
   { name: 'portrait', width: 390, height: 760, suits: (aspect) => aspect < 1.3 },
   {
     name: 'short',
     width: 1000,
     height: 440,
-    suits: (aspect, screenHeight) => aspect >= 1.5 && screenHeight < SHORT_SCREEN_HEIGHT,
+    suits: () => true,
+    maxZoom: SHORT_SCREEN_HEIGHT / WIDE.height,
   },
 ];
 
@@ -45,9 +59,16 @@ export interface Fit {
   height: number;
 }
 
-/** The zoom that shows the whole of a canvas on a screen — the smaller of the two ratios. */
+/**
+ * The zoom that shows the whole of a canvas on a screen — the smaller of the two
+ * ratios, and never above the arrangement's cap.
+ */
 function zoomFor(spec: LayoutSpec, screenWidth: number, screenHeight: number): number {
-  return Math.min(screenWidth / spec.width, screenHeight / spec.height);
+  return Math.min(
+    screenWidth / spec.width,
+    screenHeight / spec.height,
+    spec.maxZoom ?? Number.POSITIVE_INFINITY,
+  );
 }
 
 /**
@@ -61,8 +82,8 @@ export function fitScreen(screenWidth: number, screenHeight: number): Fit {
   const height = Math.max(screenHeight, 1);
   const aspect = width / height;
 
-  const candidates = LAYOUTS.filter((spec) => spec.suits(aspect, height));
-  // every screen suits at least one: wide covers aspect ≥ 1, portrait everything below 1.3
+  const candidates = LAYOUTS.filter((spec) => spec.suits(aspect));
+  // every screen suits at least one: short suits them all
   const best = candidates.reduce((a, b) =>
     zoomFor(b, width, height) > zoomFor(a, width, height) ? b : a,
   );

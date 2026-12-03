@@ -4,7 +4,9 @@ import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { SaveControl } from './save-control';
 import { AuthStore } from '../../../state/auth.store';
-import { BeatsStore } from '../../../state/beats.store';
+import { BeatListStore } from '../../../state/beat-list.store';
+import { CurrentBeatStore } from '../../../state/current-beat.store';
+import { SequencerStore } from '../../../state/sequencer.store';
 
 function setup(options: { signedIn?: boolean; needsTitle?: boolean } = {}) {
   const { signedIn = true, needsTitle = true } = options;
@@ -25,7 +27,11 @@ function setup(options: { signedIn?: boolean; needsTitle?: boolean } = {}) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: BeatsStore, useValue: beats },
+      // one fake plays the current beat and the list (for its total); saving goes
+      // through the sequencer store, which hands it on
+      { provide: CurrentBeatStore, useValue: beats },
+      { provide: BeatListStore, useValue: beats },
+      { provide: SequencerStore, useValue: { save: beats.save } },
       { provide: AuthStore, useValue: auth },
     ],
   });

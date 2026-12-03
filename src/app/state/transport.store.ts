@@ -33,7 +33,7 @@ export class TransportStore {
 
   constructor() {
     const saved = inject(StorageService).restore();
-    if (saved && Number.isFinite(saved.bpm)) this.setBpm(saved.bpm);
+    if (saved) this.setBpm(saved.bpm);
   }
 
   play(): void {

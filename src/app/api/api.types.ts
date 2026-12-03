@@ -1,3 +1,5 @@
+import { SavedState } from '../core/saved-state';
+
 /** Wire shapes returned by sequencer-server. Dates arrive as ISO strings, not Date. */
 
 export type Role = 'ADMIN' | 'USER';
@@ -15,32 +17,25 @@ export interface AuthResponse {
   user: Account;
 }
 
-/**
- * A beat's pattern payload, as the server sees it: it validates `version` and
- * the payload size, and stores the rest opaquely. Everything else travels along
- * at runtime but is deliberately not described here — the real shape is
- * `SavedState`, which lives in the State layer, and api/ sits below state/, so
- * naming it here would invert the layering. Coming back, the State layer hands
- * the blob to StorageService, which validates it like any untrusted input.
- */
-export interface BeatData {
-  version: number;
-}
-
 /** A pattern saved under a title and owned by an account. */
 export interface Beat {
   id: string;
   userId: string;
   collectionId: string | null;
   title: string;
-  data: BeatData;
+  /**
+   * The pattern, in the saved-state format. The server checks only its version
+   * and size and stores the rest opaquely, so what comes back is untrusted:
+   * read it with decodeSnapshot, never by casting.
+   */
+  data: unknown;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreateBeatBody {
   title: string;
-  data: BeatData;
+  data: SavedState;
   collectionId?: string;
 }
 

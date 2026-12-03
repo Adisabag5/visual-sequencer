@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { PatternStore } from './pattern.store';
 import { getKit } from '../core/kits';
 import { tracksFromKit } from '../core/kit';
+import { voiceOf } from '../core/voice-library';
 import { installLocalStorageMock } from '../testing/local-storage-mock';
 
 /** A valid v2 saved-tracks array built from a kit (steps as {on,pitch}). */
@@ -25,8 +26,8 @@ describe('PatternStore', () => {
     const store = TestBed.inject(PatternStore);
     const tracks = store.tracks();
     expect(tracks.length).toBe(8);
-    expect(tracks[0].name).toBe('Kick');
-    expect(tracks[7].name).toBe('Synth Stab');
+    expect(voiceOf(tracks[0].voice).name).toBe('Kick');
+    expect(voiceOf(tracks[7].voice).name).toBe('Synth Stab');
     expect(tracks.every((t) => t.steps.length === 16)).toBe(true);
     expect(tracks[0].steps[0].on).toBe(true); // kick downbeat from the kit pattern
     expect(store.activeKit()).toBe('musical8');
@@ -88,7 +89,7 @@ describe('PatternStore', () => {
     const tracks = store.tracks();
     expect(store.activeKit()).toBe('club');
     expect(tracks[3].voice).toBe('rimshot');
-    expect(tracks[3].name).toBe('Rimshot');
+    expect(voiceOf(tracks[3].voice).name).toBe('Rimshot');
     expect(tracks[0].vol).toBe(0.95);
     expect(tracks[0].steps[0].on).toBe(true); // club kick pattern
   });
@@ -116,12 +117,12 @@ describe('PatternStore', () => {
     expect(track.muted).toBe(true);
   });
 
-  it('setVoice re-derives name and category from the voice library', () => {
+  it('setVoice swaps the voice, so its name and category follow', () => {
     const store = TestBed.inject(PatternStore);
     store.setVoice(0, 'bell'); // tonal category
     const track = store.tracks()[0];
-    expect(track.name).toBe('Bell');
-    expect(track.category).toBe('tonal');
+    expect(track.voice).toBe('bell');
+    expect(voiceOf(track.voice)).toEqual({ name: 'Bell', category: 'tonal' });
   });
 
   it('setVoice marks the kit custom (activeKit null)', () => {
@@ -139,7 +140,7 @@ describe('PatternStore', () => {
     const store = TestBed.inject(PatternStore);
     expect(store.activeKit()).toBe('club');
     expect(store.tracks()[7].voice).toBe('zap');
-    expect(store.tracks()[7].name).toBe('Zap');
+    expect(voiceOf(store.tracks()[7].voice).name).toBe('Zap');
   });
 
   it('hydrates a custom kit (activeKit null) from a v2 saved state', () => {
@@ -200,38 +201,14 @@ describe('PatternStore', () => {
     expect(store.tracks()[0].steps[0].on).toBe(true); // Musical 8 kick pattern
   });
 
-  describe('loadSaved', () => {
-    it('replaces the whole pattern and reports success', () => {
+  describe('load', () => {
+    it('replaces the whole pattern with a snapshot', () => {
       const store = TestBed.inject(PatternStore);
 
-      const applied = store.loadSaved({
-        version: 2,
-        bpm: 96,
-        activeKit: 'lofi',
-        tracks: savedTracksFromKit('lofi'),
-      });
+      store.load({ bpm: 96, activeKit: 'lofi', tracks: tracksFromKit(getKit('lofi')) });
 
-      expect(applied).toBe(true);
       expect(store.activeKit()).toBe('lofi');
       expect(store.tracks()).toEqual(tracksFromKit(getKit('lofi')));
-    });
-
-    it('leaves the grid untouched when the blob does not fit', () => {
-      const store = TestBed.inject(PatternStore);
-      const before = store.tracks();
-
-      // half-applying a bad blob would leave the grid neither the old pattern
-      // nor the new one, which is worse than refusing it
-      const applied = store.loadSaved({
-        version: 2,
-        bpm: 96,
-        activeKit: 'lofi',
-        tracks: savedTracksFromKit('lofi').slice(0, 3),
-      });
-
-      expect(applied).toBe(false);
-      expect(store.tracks()).toBe(before);
-      expect(store.activeKit()).toBe('musical8');
     });
   });
 });

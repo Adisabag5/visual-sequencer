@@ -65,7 +65,10 @@ reads from these stores; the UI binds to them.
 - **Typography**: the design uses a rounded, bold geometric typeface. Pick a
   rounded sans (e.g. Nunito / Quicksand-style) and self-host it for offline/PWA.
 
-## Visualizer: Canvas 2D
+## Visualizer: Canvas 2D (removed 2026-12-01)
+
+> Historical: the visualizer and the engine feed it used are gone. Kept as the record
+> of the v1 decision.
 
 - A single `<canvas>` driven by one `requestAnimationFrame` loop.
 - Reads FFT magnitudes from the engine's analyser for the **spectrum bar**, and

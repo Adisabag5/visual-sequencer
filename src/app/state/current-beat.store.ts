@@ -1,44 +1,43 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api.client';
-import { Beat, BeatData } from '../api/api.types';
+import { Beat } from '../api/api.types';
+import { decodeSnapshot, encodeSnapshot, SavedState } from '../core/saved-state';
 import { AuthStore } from './auth.store';
-import { PatternStore } from './pattern.store';
-import { SavedState, StorageService } from './storage.service';
-import { TransportStore } from './transport.store';
 import { messageFor } from './error-message';
+import { PatternStore } from './pattern.store';
+import { StorageService } from './storage.service';
+import { TransportStore } from './transport.store';
 
 /** Where a save got to. The UI shows a confirmation on 'saved'. */
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-/** Where the library listing got to. */
-export type ListStatus = 'idle' | 'loading' | 'error';
+const SAVE_MESSAGES = {
+  unauthorized: 'Your session expired. Sign in and try again.',
+  invalid: 'The server refused that beat. Check the title.',
+  fallback: 'Could not save. Try again.',
+};
 
 /**
- * Owns the **current beat** and the **library** (see the glossary).
+ * The current beat (glossary): which saved beat the grid is, saving it, and
+ * whether the grid has unsaved changes.
  *
  * The first save creates a beat and keeps its id; every save after that patches
- * it, so five clicks leave one row rather than five. Loading a beat from the
- * library makes it the current beat, so the next save updates what you just
- * opened instead of cloning it.
+ * it, so five clicks leave one row rather than five. Loading a beat makes it the
+ * current beat, so the next save updates what you just opened instead of
+ * cloning it.
  */
 @Injectable({ providedIn: 'root' })
-export class BeatsStore {
+export class CurrentBeatStore {
   private readonly api = inject(ApiClient);
   private readonly storage = inject(StorageService);
   private readonly pattern = inject(PatternStore);
   private readonly transport = inject(TransportStore);
   private readonly auth = inject(AuthStore);
 
-  private readonly _currentBeat = signal<Beat | null>(null);
+  private readonly _beat = signal<Beat | null>(null);
   private readonly _status = signal<SaveStatus>('idle');
   private readonly _error = signal<string | null>(null);
-  private readonly _beats = signal<readonly Beat[]>([]);
-  private readonly _total = signal<number | null>(null);
-  private readonly _hasNext = signal(false);
-  private readonly _page = signal(1);
-  private readonly _listStatus = signal<ListStatus>('idle');
-  private readonly _listError = signal<string | null>(null);
 
   /**
    * The grid as it stood at the last save, load, or fresh start, serialised.
@@ -53,24 +52,18 @@ export class BeatsStore {
    * session ending and write in response, so the header cannot be left showing
    * a beat nobody is signed in to.
    */
-  readonly currentBeat = computed(() => (this.auth.isSignedIn() ? this._currentBeat() : null));
+  readonly beat = computed(() => (this.auth.isSignedIn() ? this._beat() : null));
   readonly status = this._status.asReadonly();
   readonly error = this._error.asReadonly();
-  readonly beats = this._beats.asReadonly();
-  readonly total = this._total.asReadonly();
-  readonly hasNext = this._hasNext.asReadonly();
-  readonly listStatus = this._listStatus.asReadonly();
-  readonly listError = this._listError.asReadonly();
 
   readonly isSaving = computed(() => this._status() === 'saving');
-  readonly isListLoading = computed(() => this._listStatus() === 'loading');
 
   /** A title is only asked for once — the first save of a fresh pattern. */
-  readonly needsTitle = computed(() => this.currentBeat() === null);
+  readonly needsTitle = computed(() => this.beat() === null);
 
   /** The grid right now, in the shape the server stores. */
   private readonly currentState = computed(() =>
-    this.storage.toSavedState({
+    encodeSnapshot({
       bpm: this.transport.bpm(),
       activeKit: this.pattern.activeKit(),
       tracks: this.pattern.tracks(),
@@ -94,8 +87,7 @@ export class BeatsStore {
    * Re-attach the beat the grid came from, once the session is known. Called by
    * the page that displays it rather than driven by an effect watching the
    * session: an effect here would write state in response to a signal, which
-   * hides *when* the write happens and makes the order of two stores' reactions
-   * something you have to reason about instead of read.
+   * hides *when* the write happens.
    *
    * `restore()` is memoised, so awaiting it is both the wait for "is anyone
    * signed in" and the answer. Safe to call again — it returns early once a
@@ -110,18 +102,18 @@ export class BeatsStore {
     await this.auth.restore();
 
     const id = this.storage.recallBeat();
-    if (!this.auth.isSignedIn() || id === null || this._currentBeat() !== null) return;
+    if (!this.auth.isSignedIn() || id === null || this._beat() !== null) return;
 
     try {
       const beat = await firstValueFrom(this.api.getBeat(id));
 
-      this._currentBeat.set(beat);
+      this._beat.set(beat);
 
       // Baseline against what was SAVED, not against the grid. The grid was
       // restored from localStorage and may have moved on since the last save —
       // in which case "unsaved changes" is exactly what it should say.
-      const saved = this.storage.parse(beat.data);
-      this._baseline.set(JSON.stringify(saved ?? this.currentState()));
+      const saved = decodeSnapshot(beat.data);
+      this._baseline.set(JSON.stringify(saved ? encodeSnapshot(saved) : this.currentState()));
     } catch {
       this.storage.rememberBeat(null);
     }
@@ -133,9 +125,9 @@ export class BeatsStore {
    * a separate act, and silently retitling on every save would surprise people.
    */
   async save(title?: string): Promise<boolean> {
-    const data: BeatData = this.currentState();
+    const data: SavedState = this.currentState();
     // the gated one: signed out there is nothing to patch, so a save creates
-    const existing = this.currentBeat();
+    const existing = this.beat();
 
     this._status.set('saving');
     this._error.set(null);
@@ -148,110 +140,37 @@ export class BeatsStore {
 
       this.adopt(beat);
       this._status.set('saved');
-      void this.refresh();
 
       return true;
     } catch (error) {
-      this._error.set(messageFor(error, BEAT_MESSAGES));
+      this._error.set(messageFor(error, SAVE_MESSAGES));
       this._status.set('error');
 
       return false;
     }
   }
 
-  /** Fetch the library's first page, replacing whatever is held. */
-  refresh(): Promise<void> {
-    return this.fetchPage(1, 'replace');
-  }
-
   /**
-   * Append the next page. Offset pagination can shift rows when the underlying
-   * data changes between requests, so a beat saved meanwhile could in principle
-   * repeat — the id guard below keeps it out rather than rendering it twice.
-   */
-  loadMore(): Promise<void> {
-    if (!this._hasNext() || this.isListLoading()) return Promise.resolve();
-
-    return this.fetchPage(this._page() + 1, 'append');
-  }
-
-  private async fetchPage(page: number, mode: 'replace' | 'append'): Promise<void> {
-    this._listStatus.set('loading');
-    this._listError.set(null);
-
-    try {
-      const result = await firstValueFrom(this.api.listBeats(page));
-
-      this._beats.update((held) =>
-        mode === 'replace' ? result.items : dedupeById([...held, ...result.items]),
-      );
-      this._page.set(result.meta.page);
-      this._total.set(result.meta.total);
-      this._hasNext.set(result.meta.hasNext);
-      this._listStatus.set('idle');
-    } catch (error) {
-      this._listError.set(messageFor(error, BEAT_MESSAGES));
-      this._listStatus.set('error');
-    }
-  }
-
-  /**
-   * Put a saved beat on the grid and make it the current beat. The blob is
-   * validated first: a beat written by another build must not be able to leave
+   * Put a saved beat on the grid and make it the current beat. The data is
+   * decoded first: a beat written by another build must not be able to leave
    * the grid half-applied.
    */
   load(beat: Beat): boolean {
-    const state: SavedState | null = this.storage.parse(beat.data);
+    const snapshot = decodeSnapshot(beat.data);
 
-    if (state === null || !this.pattern.loadSaved(state)) {
+    if (snapshot === null) {
       this._error.set('That beat could not be read. It may have been saved by a newer Beat It.');
       this._status.set('error');
 
       return false;
     }
 
-    this.transport.setBpm(state.bpm);
+    this.pattern.load(snapshot);
+    this.transport.setBpm(snapshot.bpm);
     this.adopt(beat);
     this._status.set('idle');
 
     return true;
-  }
-
-  async rename(id: string, title: string): Promise<boolean> {
-    const trimmed = title.trim();
-    if (trimmed.length === 0) return false;
-
-    try {
-      const updated = await firstValueFrom(this.api.updateBeat(id, { title: trimmed }));
-
-      this._beats.update((beats) => beats.map((beat) => (beat.id === id ? updated : beat)));
-      if (this._currentBeat()?.id === id) this._currentBeat.set(updated);
-
-      return true;
-    } catch (error) {
-      this._listError.set(messageFor(error, BEAT_MESSAGES));
-
-      return false;
-    }
-  }
-
-  async remove(id: string): Promise<boolean> {
-    try {
-      await firstValueFrom(this.api.deleteBeat(id));
-
-      this._beats.update((beats) => beats.filter((beat) => beat.id !== id));
-      this._total.update((total) => (total === null ? null : Math.max(0, total - 1)));
-
-      // Deleting the beat you are editing leaves the grid alone but detaches it:
-      // the next save must create a new beat, not patch a row that is gone.
-      if (this._currentBeat()?.id === id) this.reset();
-
-      return true;
-    } catch (error) {
-      this._listError.set(messageFor(error, BEAT_MESSAGES));
-
-      return false;
-    }
   }
 
   /**
@@ -259,11 +178,25 @@ export class BeatsStore {
    * pattern or loading a kit both mean "I am starting something else".
    */
   reset(): void {
-    this._currentBeat.set(null);
+    this._beat.set(null);
     this._status.set('idle');
     this._error.set(null);
     this.storage.rememberBeat(null);
     this.rebaseline();
+  }
+
+  /** A beat was renamed elsewhere: show the new title if it is this one. */
+  renamed(beat: Beat): void {
+    if (this._beat()?.id === beat.id) this._beat.set(beat);
+  }
+
+  /**
+   * A beat was deleted. If it is this one, the grid stays as it is but is no
+   * longer attached: the next save must create a new beat, not patch a row
+   * that is gone.
+   */
+  deleted(id: string): void {
+    if (this._beat()?.id === id) this.reset();
   }
 
   /** Drop a confirmation once it has been shown. */
@@ -272,7 +205,7 @@ export class BeatsStore {
   }
 
   private adopt(beat: Beat): void {
-    this._currentBeat.set(beat);
+    this._beat.set(beat);
     this.storage.rememberBeat(beat.id);
     this.rebaseline();
   }
@@ -282,15 +215,3 @@ export class BeatsStore {
     this._baseline.set(JSON.stringify(this.currentState()));
   }
 }
-
-function dedupeById(beats: readonly Beat[]): Beat[] {
-  const seen = new Map(beats.map((beat) => [beat.id, beat]));
-
-  return [...seen.values()];
-}
-
-const BEAT_MESSAGES = {
-  unauthorized: 'Your session expired. Sign in and try again.',
-  invalid: 'The server refused that beat. Check the title.',
-  fallback: 'Could not save. Try again.',
-};

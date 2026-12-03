@@ -30,16 +30,22 @@ locally; the server is what lets a person keep named beats across devices.
 
 1. **Respect the layers.** Dependencies flow downward only:
    `UI → State → {Audio | API} → Core`. Audio and API sit side by side and never import
-   each other. UI never reaches past State to the engine's internals; nothing lower
-   imports anything higher. (See `claude-docs/05-architecture.md`.)
-2. **Tone.js lives in exactly one place:** `src/app/audio/` (`audio-engine.ts` and
-   `voices.ts`). No other file imports `tone`. The rest of the app uses the `AudioEngine` interface only.
-   Watch the *import graph*, not just the rule: `TransportStore` reading the playhead
-   from `AudioEngine` would pull `tone` into every test that touches transport state,
-   and the ones that replace `tone` with fakes then fail at random depending on which
-   file loads first. The playhead therefore lives in `audio/playhead.ts`, a holder that
-   imports nothing but Angular — the same shape as `api/access-token.ts`, and for the
-   same reason.
+   each other. UI never reaches past State: components read stores and call store
+   methods, and every mixer action goes through `SequencerStore` — the only thing that
+   drives the audio engine. Nothing lower imports anything higher.
+   (See `claude-docs/05-architecture.md`.)
+2. **Tone.js lives in exactly one place:** `src/app/audio/` (`tone-audio-engine.ts` and
+   `voices.ts`). The rest of the app uses the `AudioEngine` contract only — an abstract
+   class that imports no Tone, bound once in `app.config.ts` to `LazyAudioEngine`, which
+   fetches the Tone engine in its own chunk on first need (so signing in never downloads
+   it; never import `ToneAudioEngine` statically outside `audio/`).
+   Watch the *import graph*, not just the rule: anything that imported the Tone class
+   would pull `tone` into every test that touches it, and the specs that replace `tone`
+   with fakes then fail at random depending on which file loads first. So stores inject
+   the contract, store and component specs provide `testing/fake-audio-engine.ts`, and
+   the playhead lives in `audio/playhead.ts`, a holder that imports nothing but Angular —
+   the same shape as `api/access-token.ts`, and for the same reason. The one place a spec
+   may load Tone.js is the audio folder's own adapter spec (`tone-audio-engine.spec.ts`).
 3. **`HttpClient` lives in exactly one place:** `src/app/api/`. Components and stores
    never call it directly — they go through `ApiClient`. Same quarantine logic as Tone.js:
    one folder to change, and the whole server is trivially fakeable in tests.
@@ -90,13 +96,21 @@ locally; the server is what lets a person keep named beats across devices.
   frame zoomed to the window by `shared/viewport/viewport.ts`: sizes in stylesheets are
   *design px* on a reference canvas (wide 900×700, portrait 390×760, short 1000×440), and
   the zoom scales fonts, pads and spacing together. Of the arrangements that suit a
-  screen's shape, the one that shows largest wins, and the canvases are sized so switching
-  between them does not jump in size. Never add a page scroll or a fixed max-width; let
+  screen's shape, the one that shows largest wins, and every switch happens where both
+  arrangements give the same zoom, so resizing never jumps in size — in width *or*
+  height. Never decide an arrangement with a hard cut-off (a height, an aspect): that is
+  a jump. The short arrangement instead has a zoom cap (wide's zoom at 600px tall), past
+  which wide simply comes out larger. Never add a page scroll or a fixed max-width; let
   flexible parts (track rows, pads, the Beats list) fill the frame. Per-arrangement tweaks
   go under `:host-context(.layout-portrait | .layout-short)`, never viewport media queries.
   Anything inside a stretching row must scale with the row (track rows are size
   containers — use `cqh`), or a short screen will make it spill. A list that can outgrow
-  the screen pages instead of scrolling. `e2e/layout.spec.ts` guards all of this.
+  the screen pages instead of scrolling, and keeps the reader's place by the first row on
+  screen, not a page number (pages are cut differently per arrangement); it turns a page
+  only once that page's rows are loaded. `e2e/layout.spec.ts` guards all of this.
+  **Browser zoom is deliberately not honoured** (Adi, 2026-12-02): zooming the browser
+  shrinks the CSS viewport and the fit scales the app back to fill the window. The
+  one-screen fit wins; do not "fix" this without asking.
 - Match the Beat It design (`claude-docs/07-beat-it-design-handoff.md`): a dark hardware
   mixer — black, dark gray and silver, neon pink for the brand and LEDs, step pads that
   glow orange in their track shade, a pink underglow, Space Grotesk + Space Mono.
@@ -117,8 +131,8 @@ locally; the server is what lets a person keep named beats across devices.
 - Include a schema `version` field for safe migrations. Restore on startup; fall
   back to an empty pattern.
 - The **server** stores a beat's pattern as that same versioned `SavedState` blob,
-  opaquely. `StorageService` remains the owner of that schema and its migrations — the
-  API just carries it.
+  opaquely. `core/saved-state.ts` owns that format and its migrations (`encodeSnapshot`
+  / `decodeSnapshot`); `StorageService` and the API just carry it.
 
 ## Session handling
 

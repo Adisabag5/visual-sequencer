@@ -64,6 +64,7 @@ account side; the server (`sequencer-server`) uses the same names for its entiti
 | **Beat** | A **pattern** saved under a title and owned by an account. The pattern is the data; the beat is the saved, named thing. | song, project, track (a track is one instrument row) |
 | **Collection** | A named group of a user's beats. A beat belongs to at most one. | folder, playlist, album, set |
 | **Current beat** | The beat this session is editing: the one a later Save updates instead of creating a new row. Unset until the first save, and cleared by Clear or loading a kit. | active beat, open beat, draft |
+| **Beat list** | The signed-in account's saved beats, as held for the Beats page — fetched a server page at a time (`BeatListStore`). | library, my beats, collection (that is a group of beats) |
 | **Beats page** | The `/beats` page listing an account's saved beats. Replaces the Library panel. | library, my beats, gallery, browser, beats panel |
 | **Load** (a beat) | Replace the grid with a saved beat's pattern, making it the current beat, and go to the Home page. | open, restore, import, select |
 | **Preview** (a beat) | Play a saved beat on the Beats page without loading it. Does not touch the grid or the current beat. | play (alone, in code), audition, listen |
@@ -98,6 +99,7 @@ own word. Added 2026-12-01.
 | **BPM** | Tempo in beats per minute. Default 118. | tempo (in code), speed, rate |
 | **Playhead** | The position currently sounding as playback advances across steps. | cursor, marker, position (alone) |
 | **Tick / Step trigger** | The event "step *n* of track *t* fired." Drives the audio and the playhead. | hit, pulse, fire (as a noun), event |
+| **Sequencer store** | The state-layer store every mixer action goes through (`SequencerStore`): it applies the action to the pattern, transport and selection stores, keeps the rules that tie them together, and is the only thing that drives the audio engine — including previews. | controller, facade, manager, mixer service |
 | **Scheduler** | The lookahead clock that queues step triggers ahead of time for tight timing. | timer, loop, clock (alone) |
 | **Voice instance** | A single playing instance of a voice. Fast retriggers create multiple instances. (Distinct from **voice**, the library sound itself.) | sound, instance (alone), node (alone) |
 
@@ -122,6 +124,8 @@ own word. Added 2026-12-01.
 | --- | --- | --- |
 | **Auto-save** | Writing the current pattern to browser storage on change. | sync, backup, cache |
 | **Restore** | Loading the saved pattern on app start. | load (alone), hydrate (reserve for framework use) |
+| **Pattern snapshot** | A pattern together with its BPM and active kit, as one value — what is auto-saved, saved as a beat, loaded and previewed. `PatternSnapshot` in code. | state (alone), dump, export |
+| **Saved state** | The versioned format a pattern snapshot is stored in, in the browser and on the server alike (`SavedState`, `core/saved-state.ts`). Older versions are migrated when read. | schema (alone), blob (in UI), payload |
 
 ## Product naming
 

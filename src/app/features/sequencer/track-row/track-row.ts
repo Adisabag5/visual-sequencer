@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { BEAT_INDICES, STEPS_PER_BEAT } from '../../../core/constants';
 import { Track, VoiceId } from '../../../core/models';
 import { isTrackAudible } from '../../../core/util';
+import { voiceOf } from '../../../core/voice-library';
 import { Knob } from '../../../shared/knob/knob';
 import { StepPad } from '../step-pad/step-pad';
 import { VoicePicker } from '../voice-picker/voice-picker';
@@ -42,6 +43,9 @@ export class TrackRow {
   /** A step's new pitch from a drag or scroll on its pad. */
   readonly pitchChange = output<{ stepIndex: number; pitch: number }>();
   readonly voiceChange = output<VoiceId>();
+
+  /** The track's voice: its name and category. */
+  protected readonly voice = computed(() => voiceOf(this.track().voice));
 
   /** This track is silent right now (muted, or not soloed while others are). */
   protected readonly inaudible = computed(() => !isTrackAudible(this.track(), this.anySoloed()));
