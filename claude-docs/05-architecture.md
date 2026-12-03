@@ -73,7 +73,12 @@ the sequencer store holds the rules that tie them together:
 - Clear and loading a kit also forget the current beat.
 - Toggling a step also selects it and plays it; turning a pitch plays it.
 - Swapping a voice plays it once.
-- Previewing a beat stops Home playback; loading a beat stops the preview.
+- Previewing a beat stops Home playback; loading a beat stops the preview. A preview
+  still waiting for the sound engine is cancelled by a stop, by leaving the Beats page or
+  by pressing play, and only the latest one asked for starts.
+- If the sound engine fails to download, nothing starts and `audioError` says so (the
+  Transport label on Home, a note on Beats). The message asks for a reload, because
+  Chromium remembers a failed module download for the life of the page.
 - Saving refreshes the beat list (the confirmation shows its total).
 - Renaming the current beat shows the new title on the mixer; deleting it stops its
   preview and lets go of it, so the next Save creates a new beat. The beat list only
