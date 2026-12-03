@@ -44,6 +44,7 @@ function setup(opts: { signedIn: boolean; dirty?: boolean; list?: Beat[] }) {
   };
   const sequencer = {
     previewing: signal<string | null>(null),
+    audioError: signal<string | null>(null),
     togglePreview: vi.fn(),
     stopPreview: vi.fn(),
     loadBeat: vi.fn((beat: Beat) => beats.load(beat)),
@@ -142,6 +143,14 @@ describe('BeatsPage', () => {
     button('Delete')!.click();
     // the sequencer store also stops its preview and lets go of it if it is the current beat
     expect(sequencer.deleteBeat).toHaveBeenCalledWith('1');
+  });
+
+  it('says when the sound failed to load', async () => {
+    const { fixture, el, sequencer } = setup({ signedIn: true, list: [beat('1', 'One')] });
+    sequencer.audioError.set("The sound didn't load.");
+    await fixture.whenStable();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain("The sound didn't load.");
   });
 
   it('stops a preview when the page goes away', async () => {

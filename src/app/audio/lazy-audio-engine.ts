@@ -70,7 +70,12 @@ export class LazyAudioEngine extends AudioEngine {
     this.engine?.stop();
   }
 
-  /** Fetch and create the engine once. A failed fetch is tried again next time. */
+  /**
+   * Fetch and create the engine once. A failed fetch is asked for again next
+   * time — though Chromium answers a repeated import of a module that failed
+   * with the same failure, so there it takes a reload (the sequencer store's
+   * message says so).
+   */
   private load(): Promise<AudioEngine> {
     this.loading ??= this.loadClass().then(
       (engineClass) => {
