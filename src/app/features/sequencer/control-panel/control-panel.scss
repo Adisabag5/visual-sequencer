@@ -279,3 +279,17 @@
     padding: 2px 6px;
   }
 }
+
+.audio-error {
+  color: var(--color-neon-soft);
+}
+
+/* The compact layouts hide the section labels, but never this one: it is the only
+   sign a phone gets that play cannot make sound. */
+:host-context(.layout-portrait),
+:host-context(.layout-short) {
+  .panel-label.audio-error {
+    display: block;
+    margin-bottom: 6px;
+  }
+}

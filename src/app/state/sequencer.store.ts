@@ -10,6 +10,14 @@ import { SelectionStore } from './selection.store';
 import { StorageService } from './storage.service';
 import { TransportStore } from './transport.store';
 
+/**
+ * What a person sees when the sound engine could not be downloaded. It asks for a
+ * reload because Chromium remembers a failed module download for the life of the
+ * page, so pressing play again cannot fetch it there (other browsers may).
+ */
+export const AUDIO_LOAD_FAILED =
+  "The sound didn't load. Check your connection, then reload the page to try again.";
+
 /** A beat being previewed: which one, and what it holds. */
 interface Preview {
   id: string;
@@ -42,6 +50,18 @@ export class SequencerStore {
 
   private readonly _preview = signal<Preview | null>(null);
 
+  /**
+   * Counts preview requests. A preview waits for the sound engine before it
+   * starts, so a request made before a stop — or before leaving the Beats page —
+   * can finish after it; each request checks it is still the latest one first.
+   */
+  private previewRequest = 0;
+
+  private readonly _audioError = signal<string | null>(null);
+
+  /** Why sound could not start, until it next does. */
+  readonly audioError = this._audioError.asReadonly();
+
   /** The id of the beat being previewed, or null. */
   readonly previewing = computed(() => this._preview()?.id ?? null);
 
@@ -72,7 +92,7 @@ export class SequencerStore {
 
   async togglePlay(): Promise<void> {
     // must run inside the click that asked for it — browsers gate audio on a gesture
-    await this.engine.unlock();
+    if (!(await this.unlockAudio())) return;
     this.stopPreview();
 
     if (this.transport.isPlaying()) {
@@ -107,7 +127,7 @@ export class SequencerStore {
   setVoice(trackIndex: number, voice: VoiceId): void {
     this.pattern.setVoice(trackIndex, voice);
     const vol = this.pattern.tracks()[trackIndex].vol;
-    void this.engine.unlock().then(() => this.engine.audition(voice, 0, vol));
+    void this.unlockAudio().then((ok) => ok && this.engine.audition(voice, 0, vol));
   }
 
   /** Toggle a step, make it the step selection, and play it if it just turned on. */
@@ -153,13 +173,17 @@ export class SequencerStore {
   /**
    * Play a saved beat without loading it (glossary: preview) — the grid and the
    * current beat are untouched. Home playback stops first, so the two never
-   * sound together. Returns false when the beat's data cannot be read.
+   * sound together. Returns false when it does not start: the beat's data cannot
+   * be read, the sound engine failed to load (see audioError), or the preview was
+   * stopped or replaced while the engine was loading.
    */
   async preview(beat: Beat): Promise<boolean> {
+    const request = ++this.previewRequest;
     const snapshot = decodeSnapshot(beat.data);
     if (snapshot === null) return false;
 
-    await this.engine.unlock();
+    if (!(await this.unlockAudio())) return false;
+    if (request !== this.previewRequest) return false; // stopped, or another beat asked for since
 
     this.engine.stop();
     this.transport.stop();
@@ -170,8 +194,12 @@ export class SequencerStore {
     return true;
   }
 
-  /** Stop the preview, if one is playing. Home's pattern goes back into the engine. */
+  /**
+   * Stop the preview, if one is playing — and cancel one still waiting for the
+   * sound engine. Home's pattern goes back into the engine.
+   */
   stopPreview(): void {
+    this.previewRequest++;
     if (this._preview() === null) return;
 
     this.engine.stop();
@@ -190,6 +218,25 @@ export class SequencerStore {
   }
 
   // ---- helpers -------------------------------------------------------------------
+
+  /**
+   * Make sound possible: the first time, this downloads the sound engine, which
+   * can fail. A failure is shown (audioError) rather than thrown, and leaves
+   * everything as it was: nothing plays, nothing is half-started, and the next
+   * press asks the engine again.
+   */
+  private async unlockAudio(): Promise<boolean> {
+    try {
+      await this.engine.unlock();
+      this._audioError.set(null);
+
+      return true;
+    } catch {
+      this._audioError.set(AUDIO_LOAD_FAILED);
+
+      return false;
+    }
+  }
 
   /**
    * Hand the engine what it should be playing, right now. The effects do the
@@ -215,6 +262,8 @@ export class SequencerStore {
     const anySoloed = tracks.some((t) => t.soloed);
     if (!step.on || !isTrackAudible(track, anySoloed)) return;
 
-    void this.engine.unlock().then(() => this.engine.audition(track.voice, step.pitch, track.vol));
+    void this.unlockAudio().then(
+      (ok) => ok && this.engine.audition(track.voice, step.pitch, track.vol),
+    );
   }
 }

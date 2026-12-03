@@ -11,7 +11,7 @@ import { FakeAudioEngine, provideFakeAudioEngine } from '../testing/fake-audio-e
 import { BeatsStore } from './beats.store';
 import { PatternStore } from './pattern.store';
 import { SelectionStore } from './selection.store';
-import { SequencerStore } from './sequencer.store';
+import { AUDIO_LOAD_FAILED, SequencerStore } from './sequencer.store';
 import { TransportStore } from './transport.store';
 
 function setup() {
@@ -101,7 +101,7 @@ describe('SequencerStore', () => {
   });
 
   describe('pattern actions', () => {
-    it('toggling a step selects it and plays it once it is on', () => {
+    it('toggling a step selects it and plays it once it is on', async () => {
       const { store, engine, pattern, selection } = setup();
       const wasOn = pattern.tracks()[1].steps[2].on;
 
@@ -109,9 +109,8 @@ describe('SequencerStore', () => {
 
       expect(pattern.tracks()[1].steps[2].on).toBe(!wasOn);
       expect(selection.selected()).toEqual({ trackIndex: 1, stepIndex: 2 });
-      return Promise.resolve().then(() => {
-        expect(engine.audition).toHaveBeenCalledTimes(wasOn ? 0 : 1);
-      });
+      await new Promise((resolve) => setTimeout(resolve)); // the audition waits for unlock
+      expect(engine.audition).toHaveBeenCalledTimes(wasOn ? 0 : 1);
     });
 
     it('the pitch knob acts on the step selection', () => {
@@ -190,6 +189,85 @@ describe('SequencerStore', () => {
       expect(store.previewing()).toBeNull();
       expect(pattern.activeKit()).toBe('club');
       expect(transport.bpm()).toBe(97);
+    });
+  });
+  describe('waiting for the sound engine', () => {
+    /** An unlock that finishes only when the test says so — the engine still downloading. */
+    function deferUnlock(engine: FakeAudioEngine) {
+      let finish!: () => void;
+      engine.unlock.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      );
+      return () => finish();
+    }
+
+    it('a preview stopped while the engine loads never starts', async () => {
+      const { store, engine, beat } = setup();
+      const loaded = deferUnlock(engine);
+
+      const started = store.preview(beat('a'));
+      store.stopPreview(); // e.g. leaving the Beats page
+      loaded();
+
+      expect(await started).toBe(false);
+      expect(store.previewing()).toBeNull();
+      expect(engine.play).not.toHaveBeenCalled();
+    });
+
+    it('only the latest preview asked for starts', async () => {
+      const { store, engine, beat } = setup();
+      const loaded = deferUnlock(engine);
+
+      const first = store.preview(beat('a'));
+      const second = store.preview(beat('b'));
+      loaded();
+
+      expect(await first).toBe(false);
+      expect(await second).toBe(true);
+      expect(store.previewing()).toBe('b');
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('pressing play while a preview loads cancels the preview', async () => {
+      const { store, engine, beat, transport } = setup();
+      const loaded = deferUnlock(engine);
+
+      const preview = store.preview(beat('a'));
+      await store.togglePlay();
+      loaded();
+
+      expect(await preview).toBe(false);
+      expect(store.previewing()).toBeNull();
+      expect(transport.isPlaying()).toBe(true);
+    });
+
+    it('says so when the engine fails to load, plays nothing, and lets the person retry', async () => {
+      const { store, engine, beat, transport } = setup();
+      engine.unlock.mockRejectedValueOnce(new Error('chunk failed'));
+      engine.unlock.mockRejectedValueOnce(new Error('chunk failed'));
+
+      await store.togglePlay();
+      expect(transport.isPlaying()).toBe(false);
+      expect(store.audioError()).toBe(AUDIO_LOAD_FAILED);
+
+      expect(await store.preview(beat('a'))).toBe(false);
+      expect(store.previewing()).toBeNull();
+      expect(engine.play).not.toHaveBeenCalled();
+
+      // the download works the third time: sound starts and the message goes
+      await store.togglePlay();
+      expect(transport.isPlaying()).toBe(true);
+      expect(store.audioError()).toBeNull();
+    });
+
+    it('an audition that cannot load the engine reports it instead of throwing', async () => {
+      const { store, engine, pattern } = setup();
+      engine.unlock.mockRejectedValueOnce(new Error('chunk failed'));
+
+      if (pattern.tracks()[0].steps[0].on) pattern.toggleStep(0, 0); // so the toggle turns it on
+      store.toggleStep(0, 0);
+      await vi.waitFor(() => expect(store.audioError()).toBe(AUDIO_LOAD_FAILED));
+      expect(engine.audition).not.toHaveBeenCalled();
     });
   });
 });
