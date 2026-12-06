@@ -1,0 +1,172 @@
+# Build Pulse's client in CI and copy it onto the VPS. No server restart, and
+# no approval gate — see below for why each of those is deliberate.
+#
+# The server (Adisabag5/sequencer-server) serves this directory as a read-only
+# bind mount: /api/* is the API and everything else falls back to index.html so
+# deep links reach the Angular router. Deploying the client is therefore nothing
+# more than replacing files in a directory.
+name: Deploy
+
+# Only after CI is green on main. `workflow_run` waits for the WHOLE run — the
+# unit suite, both Playwright projects and the build — so a deploy means every
+# check passed, not just the fast one.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# Never cancel a deploy in flight: a half-copied directory is the one state
+# that serves an index.html pointing at assets that are not there yet.
+concurrency:
+  group: deploy-client-production
+  cancel-in-progress: false
+
+env:
+  HUSKY: 0
+  # Angular's default output location for this project: dist/<project>/browser.
+  # Renaming the project in angular.json moves it, which the job checks for
+  # rather than silently rsyncing an empty directory.
+  BUILD_DIR: dist/beat-it/browser
+
+jobs:
+  deploy:
+    # `types: [completed]` fires on failure and cancellation too, so the
+    # conclusion has to be checked explicitly. Without this line a red CI run
+    # deploys.
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    # An environment for the deployment record and to keep these secrets out of
+    # reach of every other workflow — but with **no required reviewer**, unlike
+    # the server's deploy. There is no schema change here and nothing to roll
+    # back by hand: a bad frontend is fixed by the next merge, and asking for a
+    # click on every CSS fix would train everyone to click without looking.
+    environment:
+      name: production-client
+      url: https://${{ vars.DEPLOY_DOMAIN }}
+
+    steps:
+      # In a workflow_run context `github.sha` is the default branch's tip, not
+      # the commit that triggered CI — they differ as soon as two merges land
+      # close together, and the build would then be of a different commit than
+      # the one that passed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      # The deploy copies whatever is in BUILD_DIR. If the project was renamed
+      # and that path no longer exists, fail here with a reason instead of
+      # rsyncing nothing and reporting success.
+      - name: Find the built index.html and its hashed entrypoint
+        id: build
+        run: |
+          test -f "$BUILD_DIR/index.html" || {
+            echo "::error::$BUILD_DIR/index.html does not exist. Did the"
+            echo "::error::Angular project in angular.json get renamed?"
+            exit 1
+          }
+
+          # The entry chunk's filename contains a content hash, so it changes
+          # with every real change to the app. That makes it the one string
+          # that proves the live site is serving THIS build rather than a
+          # cached copy of the last one.
+          asset=$(grep -oE 'main-[A-Za-z0-9_-]+\.js' "$BUILD_DIR/index.html" | head -1)
+          test -n "$asset" || {
+            echo "::error::No hashed main-*.js in the built index.html, so"
+            echo "::error::there is nothing to verify the deploy against."
+            exit 1
+          }
+
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "built $asset"
+
+      - name: Load the SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # A pinned host key rather than StrictHostKeyChecking=no, which would
+          # have the runner accept whatever answers on port 22.
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy the build to the VPS
+        env:
+          TARGET: ${{ secrets.DEPLOY_CLIENT_PATH }}
+          HOST: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          # An unset secret would make the destination the deploy user's home
+          # directory, and the --delete below would empty it.
+          test -n "$TARGET" || {
+            echo "::error::DEPLOY_CLIENT_PATH is empty. Refusing to rsync with"
+            echo "::error::--delete into an unknown destination."
+            exit 1
+          }
+
+          ssh_cmd="ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes"
+
+          # TWO passes, and the order is the whole point. index.html names
+          # hashed asset files; copy it first and every visitor in the next few
+          # seconds gets a page referencing chunks that are not on the box yet.
+          #
+          # Pass 1: everything EXCEPT index.html, and no --delete. The new
+          # assets land alongside the old ones, and the live index.html still
+          # points at the old ones, which are still there.
+          rsync -a --human-readable \
+            --exclude 'index.html' \
+            -e "$ssh_cmd" \
+            "$BUILD_DIR/" "$HOST:$TARGET/"
+
+          # Pass 2: index.html, which flips the site to the new build, and
+          # --delete, which removes the now-unreferenced old assets. One
+          # request can still be mid-flight for a deleted chunk; that is a
+          # reload, not a broken deploy, and the alternative is keeping every
+          # build's assets forever.
+          rsync -a --human-readable --delete \
+            -e "$ssh_cmd" \
+            "$BUILD_DIR/" "$HOST:$TARGET/"
+
+      # Deliberately NOT restarting the server. That directory is a read-only
+      # bind mount and Nest reads it per request, so the new files are live the
+      # moment rsync finishes. A restart would buy a few seconds of downtime
+      # and nothing else.
+
+      - name: Check the live site serves this build
+        env:
+          ASSET: ${{ steps.build.outputs.asset }}
+        run: |
+          site="https://${{ vars.DEPLOY_DOMAIN }}/"
+
+          # Two different failures to catch: an index.html that is still the
+          # old one (so the copy did not land where the server reads from), and
+          # an index.html that is new while its assets are missing (a
+          # half-finished copy, or the wrong directory).
+          html=$(curl -fsS --max-time 10 "$site")
+
+          case "$html" in
+            *"$ASSET"*) echo "the live index.html references $ASSET" ;;
+            *)
+              echo "::error::$site does not reference $ASSET, so it is still"
+              echo "::error::serving an older build. Check DEPLOY_CLIENT_PATH"
+              echo "::error::against the server's CLIENT_DIST bind mount."
+              exit 1
+              ;;
+          esac
+
+          curl -fsS --max-time 10 -o /dev/null "https://${{ vars.DEPLOY_DOMAIN }}/$ASSET"
+          echo "and serves the asset itself"
