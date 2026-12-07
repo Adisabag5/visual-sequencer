@@ -54,6 +54,13 @@ ng e2e
 
 Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
 
+## Deploying
+
+A merge to `main` builds the app in CI and copies it to the VPS, where the Pulse server
+serves it from the same origin as its API. No server restart, no build on the box.
+
+See **[`DEPLOY.md`](./DEPLOY.md)**.
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

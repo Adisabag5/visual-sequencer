@@ -182,7 +182,7 @@ pnpm test         # unit tests (Vitest)
 pnpm e2e          # Playwright
 pnpm lint         # angular-eslint
 pnpm typecheck    # tsc -b --noEmit (see below — plain `tsc --noEmit` checks nothing here)
-pnpm build        # production build
+pnpm build        # production build -> dist/beat-it/browser
 ```
 
 (Exact scripts live in `package.json`; this file is the source for toolchain rules.)
@@ -259,6 +259,8 @@ project and an account-linking design), password reset, and email verification.
   mixer design — tokens, step pad states, track shades, knob, pages, and the build tasks.
   Design wins for visuals. Canvas: https://claude.ai/artifact/6FLQS4qNfPZK6W7QVo9vAa
   (private to Adi).
+- `DEPLOY.md` — how the built client reaches the VPS. Open it for anything about
+  deploying; the server's own `DEPLOY.md` (in `sequencer-server`) owns the box.
 - `CLAUDE.md` — **this file**: rules, conventions, toolchain, workflow.
 
 Mobile-readiness (PWA → Capacitor) is covered inline in the tech-stack and
