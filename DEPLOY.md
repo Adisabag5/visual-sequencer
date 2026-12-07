@@ -34,7 +34,7 @@ merge to main  →  CI (check + e2e + e2e-api)  →  pnpm build  →  rsync to t
                                                              →  the live site is checked
 ```
 
-`.github/workflows/deploy.yml` does it. Four decisions in there are worth knowing:
+`.github/workflows/deploy.yml` does it. Six decisions in there are worth knowing:
 
 - **No approval gate**, unlike the server's deploy. There is no schema change here and
   nothing to roll back by hand; a bad frontend is fixed by the next merge. Asking for a
@@ -44,15 +44,31 @@ merge to main  →  CI (check + e2e + e2e-api)  →  pnpm build  →  rsync to t
   seconds of downtime and nothing else.
 - **Two `rsync` passes, in this order.** `index.html` names content-hashed asset files, so
   copying it first would hand every visitor in the next few seconds a page referencing
-  chunks that are not on the box yet. Pass 1 copies everything *except* `index.html`, with
-  no `--delete`: the new assets land beside the old ones, which the live `index.html` is
-  still pointing at. Pass 2 copies `index.html` — flipping the site over — and `--delete`s
-  what is now unreferenced.
-- **The deploy verifies itself.** It reads the hashed `main-*.js` filename out of the build
-  it just produced, then fetches the live site and fails unless the served `index.html`
-  references *that* filename and the asset itself is fetchable. That catches both halves of
-  the obvious failure: files copied somewhere the server does not read from, and an
-  `index.html` live before its assets.
+  chunks that are not on the box yet. Pass 1 copies everything *except* `index.html`; pass 2
+  copies `index.html`, flipping the site over. Neither pass deletes anything.
+- **Old chunks are retired on a delay, not at copy time.** A tab that loaded the *previous*
+  `index.html` minutes ago still lazy-loads its route chunks by their old hashed names.
+  Deleting those the moment the new build lands breaks that tab — and not with a clean 404
+  either: every non-API GET falls back to `index.html` with a `200`, so the browser is handed
+  HTML where it expected JavaScript and dies on a syntax error. Instead, every file in the
+  current build is `touch`ed on each deploy, so an mtime means "last seen in a live build",
+  and anything that has been stale for longer than `STALE_HOURS` (48) is deleted. No
+  bookkeeping file to keep in step — the mtimes *are* the record — and a chunk whose content
+  never changes keeps its name, keeps being touched, and is never a candidate.
+- **It will not put an older release live.** `workflow_run` fires whenever a CI run
+  finishes, and runs finish out of order, so a slow run on an older commit can land after a
+  newer one and quietly put the old app back. The box records the live commit in
+  `<client dir>/.pulse-deploy/revision`, and a release whose history does not contain that
+  commit is refused. The box has no checkout, so the runner sends it `git rev-list` of the
+  candidate and the box only has to look its own revision up in that list — under `flock`
+  on `.pulse-deploy/claim.lock`, because a decision made on the runner is already stale by
+  the time the copy starts.
+- **The deploy verifies itself, by content.** It reads the hashed `main-*.js` filename out
+  of the build it just produced, fetches the live site, and fails unless the served
+  `index.html` references *that* filename **and** the asset's sha256 matches the file that
+  was just built. The digest is the part that matters: because of that `index.html`
+  fallback, a request for a chunk that was never copied returns a `200`, so a status-code
+  check passes while the site is broken.
 
 Because it runs on `workflow_run`, the whole CI run has to be green first — the unit suite
 and both Playwright projects, not just the fast check.
@@ -96,9 +112,12 @@ enough because the client holds no state.
 
 Two caveats:
 
-- **Hard-pinning an old build is not supported.** The previous assets are deleted by pass 2,
-  so there is nothing on the box to point back at. Reverting and letting the pipeline run is
-  the path.
+- **Hard-pinning an old build is not supported.** The previous build's *assets* survive for
+  48 hours, but its `index.html` does not — that is the one file each deploy overwrites — so
+  there is nothing on the box to point back at. Reverting and letting the pipeline run is the
+  path. If instead you need the pipeline to deploy a commit *older* than the live one, write
+  that commit into `<client dir>/.pulse-deploy/revision` (or delete the file) first, or the
+  claim step will refuse it.
 - **A client that needs an API the deployed server does not have** is the one case a revert
   does not fix on its own. Pulse's saved beat payload is versioned (`data.version`) and the
   server stores it opaquely, which is what keeps the two deploys independent — but a *new*
@@ -111,11 +130,18 @@ The fallback when Actions is down:
 ```bash
 pnpm build
 rsync -a --exclude index.html dist/beat-it/browser/ you@vps:/var/www/pulse/client/
-rsync -a --delete            dist/beat-it/browser/ you@vps:/var/www/pulse/client/
-curl -s https://pulse.example.com/ | grep -o 'main-[A-Za-z0-9_-]*\.js'
+rsync -a                      dist/beat-it/browser/ you@vps:/var/www/pulse/client/
+asset=$(curl -s https://pulse.example.com/ | grep -o 'main-[A-Za-z0-9_-]*\.js' | head -1)
+curl -s "https://pulse.example.com/$asset" | sha256sum
+sha256sum "dist/beat-it/browser/$asset"
 ```
 
-Same two passes, same reason. The last line is the check the pipeline does for you.
+Same two passes, same reason, and no `--delete` — old chunks are left for the pipeline to
+retire. The last three lines are the check the pipeline does for you: compare the two
+digests, because a `200` on its own means nothing here.
+
+Doing it this way leaves `.pulse-deploy/revision` naming whatever the pipeline last
+deployed. Update it if you want the next pipeline deploy to compare against reality.
 
 ## Things that will bite
 
@@ -123,13 +149,14 @@ Same two passes, same reason. The last line is the check the pipeline does for y
   there — deliberately, so a missing client is a loud failure rather than every page 404ing.
   That means the *first* client deploy has to happen before the server's first boot, or the
   server has to be restarted once after it.
-- **`--delete` with the wrong destination.** The workflow refuses to run if
-  `DEPLOY_CLIENT_PATH` is empty, because an empty path would make the destination the deploy
-  user's home directory and then empty it.
+- **The wrong destination.** The workflow refuses to run if `DEPLOY_CLIENT_PATH` is empty,
+  because an empty path would make the destination the deploy user's home directory — and
+  the retire step would then start deleting things in it that have not been touched for two
+  days.
 - **A cached `index.html`.** Nothing here sets cache headers (out of scope), so a browser
-  may hold the old `index.html` for a while and keep asking for assets pass 2 deleted. A
-  reload fixes it; proper `Cache-Control` on `index.html` is the real answer, and it belongs
-  on the server.
+  may hold the old `index.html` for a while and keep asking for the chunks it names. The
+  48-hour retirement window is what makes that survivable rather than instantly broken, but
+  proper `Cache-Control` on `index.html` is the real answer, and it belongs on the server.
 - **The project name in `angular.json`.** The output path is `dist/<project>/browser`, which
   the workflow has as `dist/beat-it/browser`. Rename the project and the deploy fails at the
   check for that directory — on purpose, rather than rsyncing nothing and reporting success.

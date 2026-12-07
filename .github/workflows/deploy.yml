@@ -24,6 +24,14 @@ concurrency:
 
 env:
   HUSKY: 0
+  # How long an unreferenced chunk stays on the box after it stops being part of
+  # the live build. Long enough for a tab opened before the deploy to finish
+  # what it is doing; short enough that the directory does not grow forever.
+  STALE_HOURS: 48
+  # Where the deploy keeps its own state inside the client directory: the
+  # revision that is live and the lock that serialises claiming it. Dot-prefixed
+  # because serve-static ignores dotfiles, so none of it is reachable over HTTP.
+  STATE_DIR: .pulse-deploy
   # Angular's default output location for this project: dist/<project>/browser.
   # Renaming the project in angular.json moves it, which the job checks for
   # rather than silently rsyncing an empty directory.
@@ -57,6 +65,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          # The whole history, because the box is told which commits this one
+          # descends from so it can refuse to go backwards — see the claim step.
+          # The default shallow clone would make that list one commit long.
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -93,6 +105,18 @@ jobs:
           }
 
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+          # The bytes, not just the name. A missing file under this server is
+          # not a 404: every non-API GET falls back to index.html with a 200, so
+          # a request for a chunk that was never copied succeeds and returns
+          # HTML. Only comparing content can tell the two apart.
+          test -f "$BUILD_DIR/$asset" || {
+            echo "::error::index.html names $asset but $BUILD_DIR/$asset does"
+            echo "::error::not exist."
+            exit 1
+          }
+
+          echo "digest=$(sha256sum "$BUILD_DIR/$asset" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "built $asset"
 
       - name: Load the SSH key
@@ -105,16 +129,79 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      # `workflow_run` fires whenever a CI run finishes, and runs finish out of
+      # order: a slow run on an older commit can land after a newer one is
+      # already live and quietly put the old app back. So the box decides, from
+      # what it currently has deployed, whether this release is a step forward.
+      #
+      # The decision is made on the box while holding flock, not here, because
+      # a decision made on the runner is already stale by the time the copy
+      # starts. The box has no git checkout, so the runner sends the commits
+      # this one descends from and the box only has to look its own revision up
+      # in that list.
+      - name: Claim the release
+        env:
+          TARGET: ${{ secrets.DEPLOY_CLIENT_PATH }}
+          HOST: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          test -n "$TARGET" || {
+            echo "::error::DEPLOY_CLIENT_PATH is empty."
+            exit 1
+          }
+
+          ssh_cmd="ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes"
+
+          # Every commit this release descends from, one per line. The box has
+          # no checkout, so this is how it can answer "is what I am running
+          # older than what is being offered?" without git.
+          git rev-list "$SHA" > ancestors.txt
+
+          $ssh_cmd "$HOST" "mkdir -p '$TARGET/$STATE_DIR'"
+          scp -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -q \
+            ancestors.txt "$HOST:$TARGET/$STATE_DIR/ancestors.incoming"
+
+          $ssh_cmd "$HOST" \
+            "SHA='$SHA' STATE='$TARGET/$STATE_DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$STATE"
+
+          exec 9>claim.lock
+          if ! flock -w 300 9; then
+            echo "another client deploy holds $STATE/claim.lock" >&2
+            exit 1
+          fi
+
+          LIVE=$(cat revision 2>/dev/null || true)
+
+          if [ -n "$LIVE" ] && [ "$LIVE" != "$SHA" ]; then
+            # $LIVE appearing among this commit's ancestors is the only thing
+            # that makes this release the newer one. If it does not appear,
+            # $LIVE is either ahead of us or on a history we know nothing
+            # about, and both are reasons to stop rather than overwrite it.
+            if ! grep -Fqx "$LIVE" ancestors.incoming; then
+              echo "refusing: $LIVE is live and is not an ancestor of $SHA." >&2
+              echo "A newer client release is already deployed. To put an" >&2
+              echo "older one live on purpose, see DEPLOY.md." >&2
+              exit 1
+            fi
+          fi
+
+          printf '%s\n' "$SHA" > revision
+          rm -f ancestors.incoming
+          echo "claimed $SHA (was ${LIVE:-nothing})"
+          REMOTE
+
       - name: Copy the build to the VPS
         env:
           TARGET: ${{ secrets.DEPLOY_CLIENT_PATH }}
           HOST: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
         run: |
           # An unset secret would make the destination the deploy user's home
-          # directory, and the --delete below would empty it.
+          # directory.
           test -n "$TARGET" || {
-            echo "::error::DEPLOY_CLIENT_PATH is empty. Refusing to rsync with"
-            echo "::error::--delete into an unknown destination."
+            echo "::error::DEPLOY_CLIENT_PATH is empty. Refusing to rsync into"
+            echo "::error::an unknown destination."
             exit 1
           }
 
@@ -132,14 +219,70 @@ jobs:
             -e "$ssh_cmd" \
             "$BUILD_DIR/" "$HOST:$TARGET/"
 
-          # Pass 2: index.html, which flips the site to the new build, and
-          # --delete, which removes the now-unreferenced old assets. One
-          # request can still be mid-flight for a deleted chunk; that is a
-          # reload, not a broken deploy, and the alternative is keeping every
-          # build's assets forever.
-          rsync -a --human-readable --delete \
+          # Pass 2: index.html, which flips the site to the new build. No
+          # --delete, and that is the fix for the worst version of this: a tab
+          # that loaded the OLD index.html minutes ago still lazy-loads its
+          # route chunks by their old hashed names, and deleting them here
+          # breaks that tab — not with a clean 404 either, because every
+          # non-API GET falls back to index.html with a 200, so the browser is
+          # handed HTML where it expected JavaScript and dies on a syntax
+          # error. The old chunks are retired on a delay instead; see below.
+          rsync -a --human-readable \
             -e "$ssh_cmd" \
             "$BUILD_DIR/" "$HOST:$TARGET/"
+
+      # Nothing is deleted at copy time, so the old build's chunks are still
+      # there for whoever is mid-session on them. They have to go eventually,
+      # though, or the directory grows with every deploy.
+      #
+      # The rule: every file in the current build is touched on every deploy,
+      # so its mtime means "last seen in a live build". A file that stops being
+      # part of the build stops being touched, and is deleted once it has been
+      # stale for STALE_HOURS. Nothing has to remember anything — the mtimes
+      # are the record, and a chunk whose content never changes keeps its name,
+      # keeps being touched, and is never a candidate.
+      - name: Retire the chunks that stopped being part of the build
+        env:
+          TARGET: ${{ secrets.DEPLOY_CLIENT_PATH }}
+          HOST: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          # Paths relative to the build root, which is how they sit on the box.
+          # `sed` rather than find's `-printf`, which is a GNU extension.
+          (cd "$BUILD_DIR" && find . -type f | sed 's|^\./||') > current.txt
+
+          scp -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -q \
+            current.txt "$HOST:$TARGET/$STATE_DIR/current.incoming"
+
+          ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes "$HOST" \
+            "TARGET='$TARGET' STATE_DIR='$STATE_DIR' STALE_HOURS='$STALE_HOURS' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$TARGET"
+
+          # Still current: mtime = now.
+          while IFS= read -r file; do
+            # An if, not `[ … ] && touch`: under `set -e` a && list that ends
+            # false aborts the script, and a listed file simply not being there
+            # is not a reason to fail the deploy.
+            if [ -n "$file" ] && [ -f "$file" ]; then
+              touch -- "$file"
+            fi
+          done < "$STATE_DIR/current.incoming"
+          rm -f "$STATE_DIR/current.incoming"
+
+          # Stale for long enough: gone. -mmin rather than -mtime so the window
+          # is hours and not whole days, and the state directory is left alone
+          # — it is this deploy's own bookkeeping, not part of any build.
+          removed=$(find . -type f \
+            -not -path "./$STATE_DIR/*" \
+            -mmin "+$((STALE_HOURS * 60))" \
+            -print -delete | wc -l)
+
+          # Directories that the deletions emptied, deepest first. Harmless to
+          # leave, but they make the directory hard to read.
+          find . -mindepth 1 -type d -not -path "./$STATE_DIR*" -empty -delete || true
+
+          echo "retired $removed file(s) unreferenced for more than $STALE_HOURS h"
+          REMOTE
 
       # Deliberately NOT restarting the server. That directory is a read-only
       # bind mount and Nest reads it per request, so the new files are live the
@@ -149,6 +292,7 @@ jobs:
       - name: Check the live site serves this build
         env:
           ASSET: ${{ steps.build.outputs.asset }}
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           site="https://${{ vars.DEPLOY_DOMAIN }}/"
 
@@ -168,5 +312,20 @@ jobs:
               ;;
           esac
 
-          curl -fsS --max-time 10 -o /dev/null "https://${{ vars.DEPLOY_DOMAIN }}/$ASSET"
-          echo "and serves the asset itself"
+          # And the asset's CONTENT, not its status code. A 200 proves nothing
+          # here: every non-API GET falls back to index.html, so a request for
+          # a chunk that was never copied returns that page with a 200 and the
+          # old check passed while the site was broken. Comparing the digest
+          # against the file that was just built is the only version of this
+          # that can fail.
+          served=$(curl -fsS --max-time 10 "https://${{ vars.DEPLOY_DOMAIN }}/$ASSET" \
+            | sha256sum | cut -d' ' -f1)
+
+          if [ "$served" != "$DIGEST" ]; then
+            echo "::error::$ASSET is served with digest $served, not $DIGEST."
+            echo "::error::Most likely the file did not land and the SPA"
+            echo "::error::fallback is returning index.html with a 200."
+            exit 1
+          fi
+
+          echo "and serves $ASSET byte for byte ($DIGEST)"
