@@ -1,0 +1,15 @@
+<main class="callback-page">
+  <div class="stage callback-stage">
+    <div class="stage-glow-wide" aria-hidden="true"></div>
+    <section class="chassis callback-card" aria-live="polite">
+      <p class="callback-eyebrow">Beat It</p>
+      @if (message(); as message) {
+        <h1 class="callback-heading">Google sign-in didn’t work</h1>
+        <p class="callback-message" role="alert">{{ message }}</p>
+        <a class="callback-action" routerLink="/auth" [replaceUrl]="true">Back to sign in</a>
+      } @else {
+        <h1 class="callback-heading">Signing you in…</h1>
+      }
+    </section>
+  </div>
+</main>

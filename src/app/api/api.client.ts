@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { DOCUMENT, inject, Injectable } from '@angular/core';
 import { catchError, finalize, Observable, shareReplay, throwError } from 'rxjs';
 import { API_BASE_URL } from './api.config';
 import {
@@ -23,6 +23,7 @@ const asApiError = <T>() =>
 export class ApiClient {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+  private readonly document = inject(DOCUMENT);
 
   private inFlightRefresh: Observable<AuthResponse> | null = null;
 
@@ -60,6 +61,22 @@ export class ApiClient {
       );
 
     return this.inFlightRefresh;
+  }
+
+  /**
+   * Leaves the app for Google. A full-page navigation, not an HttpClient call:
+   * the server answers with a redirect to Google's consent screen, which a
+   * fetch can neither follow nor show.
+   *
+   * Google sends the browser back to the server, and the server always sends it
+   * on to this app's /auth/callback — with the refresh cookie set on success, or
+   * `?error=<code>` on a refusal. No token travels in the URL; the session is
+   * collected by `refresh()`, as on any page load. The server scopes that cookie
+   * to the base the sign-in started on, so this must use the same base as every
+   * other call.
+   */
+  startGoogleSignIn(): void {
+    this.document.location.assign(`${this.baseUrl}/auth/google`);
   }
 
   signOut(): Observable<{ message: string }> {

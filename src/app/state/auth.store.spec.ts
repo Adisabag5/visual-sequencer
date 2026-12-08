@@ -7,6 +7,7 @@ import { AccessTokenHolder } from '../api/access-token';
 import { Account, AuthResponse } from '../api/api.types';
 import { installLocalStorageMock } from '../testing/local-storage-mock';
 import { ApiError, ApiErrorKind } from '../api/api.errors';
+import { GOOGLE_SIGN_IN_ENABLED } from '../api/api.config';
 
 const account: Account = {
   id: '1',
@@ -22,9 +23,12 @@ const apiError = (kind: ApiErrorKind, detail: string | null = null): ApiError =>
   detail,
 });
 
-function setup(api: Partial<Record<keyof ApiClient, unknown>>) {
+function setup(api: Partial<Record<keyof ApiClient, unknown>>, googleSignIn = true) {
   TestBed.configureTestingModule({
-    providers: [{ provide: ApiClient, useValue: api }],
+    providers: [
+      { provide: ApiClient, useValue: api },
+      { provide: GOOGLE_SIGN_IN_ENABLED, useValue: googleSignIn },
+    ],
   });
 
   return {
@@ -193,6 +197,47 @@ describe('AuthStore', () => {
     expect(store.isSignedIn()).toBe(false);
     expect(store.account()).toBeNull();
     expect(tokens.token()).toBeNull();
+  });
+
+  describe('Google sign-in', () => {
+    it('hands the page to the server to start it', () => {
+      const startGoogleSignIn = vi.fn();
+      const { store } = setup({ startGoogleSignIn });
+
+      store.continueWithGoogle();
+
+      expect(startGoogleSignIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing while the flag is off, as the server has no such route', () => {
+      const startGoogleSignIn = vi.fn();
+      const { store } = setup({ startGoogleSignIn }, false);
+
+      store.continueWithGoogle();
+
+      expect(store.googleSignInEnabled).toBe(false);
+      expect(startGoogleSignIn).not.toHaveBeenCalled();
+    });
+
+    it('completes through the boot restore rather than a second refresh', async () => {
+      const refresh = vi.fn(() => of(response));
+      const { store, tokens } = setup({ refresh });
+
+      const boot = store.restore(); // what the root component does on load
+      const signedIn = await store.completeGoogleSignIn();
+      await boot;
+
+      expect(signedIn).toBe(true);
+      expect(tokens.token()).toBe('access.jwt');
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports no session when the refresh finds none', async () => {
+      const { store } = setup({ refresh: () => throwError(() => apiError('unauthorized')) });
+
+      expect(await store.completeGoogleSignIn()).toBe(false);
+      expect(store.status()).toBe('signed-out');
+    });
   });
 
   it('reports busy while a request is in flight', async () => {

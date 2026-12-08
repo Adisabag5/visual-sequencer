@@ -1,0 +1,93 @@
+/* The auth page's panel, holding one message instead of a form. Tokens only. */
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.callback-page {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 24px;
+  font-family: var(--font-sans);
+}
+
+.callback-stage {
+  width: 100%;
+  max-width: 400px;
+}
+
+.callback-card {
+  padding: 32px;
+}
+
+.callback-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-neon-soft);
+}
+
+.callback-heading {
+  margin: 6px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.callback-message {
+  margin: 16px 0 20px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-row-playing-edge);
+  background: var(--color-row-playing);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+
+.callback-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-neon);
+  box-shadow: var(--glow-signin);
+  color: var(--color-chrome);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:host-context(.layout-portrait) .callback-page {
+  padding: 16px 12px;
+}
+
+:host-context(.layout-short) {
+  .callback-page {
+    padding: 8px 24px;
+  }
+
+  .callback-card {
+    padding: 14px 22px;
+  }
+
+  .callback-heading {
+    font-size: 20px;
+  }
+
+  .callback-message {
+    margin: 10px 0 12px;
+  }
+
+  .callback-action {
+    height: 38px;
+  }
+}

@@ -12,4 +12,11 @@ export const environment = {
    * refresh cookie's SameSite=None.
    */
   apiBaseUrl: '/api',
+  /**
+   * Shows "Continue with Google" on the auth page. Off until the production
+   * server has Google credentials: without them /auth/google is not mounted and
+   * the button would lead to a 404. Turn on in the same release that sets
+   * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL on the box.
+   */
+  googleSignIn: false,
 };

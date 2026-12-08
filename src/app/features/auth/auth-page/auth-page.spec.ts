@@ -5,13 +5,15 @@ import { signal } from '@angular/core';
 import { AuthPage } from './auth-page';
 import { AuthStore } from '../../../state/auth.store';
 
-function setup() {
+function setup(googleSignInEnabled = false) {
   const auth = {
     busy: signal(false),
     error: signal<string | null>(null),
     signIn: vi.fn().mockResolvedValue(true),
     signUp: vi.fn().mockResolvedValue(true),
     clearError: vi.fn(),
+    googleSignInEnabled,
+    continueWithGoogle: vi.fn(),
   };
 
   TestBed.resetTestingModule();
@@ -107,6 +109,32 @@ describe('AuthPage', () => {
       await harness.page.submit();
 
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Continue with Google', () => {
+    const googleButton = (fixture: ReturnType<typeof setup>['fixture']) =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Continue with Google',
+      );
+
+    it('is hidden while the flag is off', () => {
+      const { fixture } = setup(false);
+      fixture.detectChanges();
+
+      expect(googleButton(fixture)).toBeUndefined();
+    });
+
+    it('starts the sign-in through the store, in both modes', () => {
+      const { fixture, auth, page } = setup(true);
+      fixture.detectChanges();
+
+      googleButton(fixture)?.click();
+      page.switchMode();
+      fixture.detectChanges();
+      googleButton(fixture)?.click();
+
+      expect(auth.continueWithGoogle).toHaveBeenCalledTimes(2);
     });
   });
 });
