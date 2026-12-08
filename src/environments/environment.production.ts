@@ -13,10 +13,10 @@ export const environment = {
    */
   apiBaseUrl: '/api',
   /**
-   * Shows "Continue with Google" on the auth page. Off until the production
-   * server has Google credentials: without them /auth/google is not mounted and
-   * the button would lead to a 404. Turn on in the same release that sets
-   * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL on the box.
+   * Shows "Continue with Google" on the auth page. On since 2026-12-08, when
+   * the production server got GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and
+   * GOOGLE_CALLBACK_URL. If those are ever removed from the box, /auth/google
+   * stops being mounted and this must go back to false, or the button 404s.
    */
-  googleSignIn: false,
+  googleSignIn: true,
 };
