@@ -50,6 +50,18 @@
         </button>
       </form>
 
+      @if (auth.googleSignInEnabled) {
+        <p class="auth-or" aria-hidden="true">or</p>
+        <button
+          class="auth-google"
+          type="button"
+          [disabled]="auth.busy()"
+          (click)="auth.continueWithGoogle()"
+        >
+          Continue with Google
+        </button>
+      }
+
       <p class="auth-switch">
         {{ switchPrompt() }}
         <button class="auth-link" type="button" (click)="switchMode()">

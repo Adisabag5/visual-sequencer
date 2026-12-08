@@ -125,13 +125,14 @@ src/
 │  │  ├─ beat-list.store.ts     the account's saved beats, paging, rename, delete
 │  │  ├─ auth.store.ts · auth.guard.ts
 │  │  ├─ storage.service.ts     the browser's copy: restore once, debounced save, beat pointer
-│  │  └─ error-message.ts       API error → words, per context
+│  │  ├─ error-message.ts       API error → words, per context
+│  │  └─ google-sign-in.ts      the server's Google refusal codes → words
 │  ├─ features/             UI LAYER
 │  │  ├─ shell/             app-header/, user-menu/, app-footer/
 │  │  ├─ sequencer/         sequencer-page/, control-panel/, save-control/, presets-row/,
 │  │  │                     grid/, track-row/, step-pad/, voice-picker/
 │  │  ├─ beats/             beats-page/, beat-row/, beat-summary.ts
-│  │  └─ auth/              auth-page/
+│  │  └─ auth/              auth-page/, auth-callback/
 │  ├─ shared/               knob/, viewport/
 │  ├─ testing/              spec helpers: localStorage mock, fake audio engine
 │  ├─ app.ts · app.html · app.scss · app.routes.ts · app.config.ts
@@ -146,6 +147,7 @@ src/
 | `/` | Home — the mixer | `SequencerPage` |
 | `/beats` | Beats page | the beat list: preview, load, rename, delete |
 | `/auth` | Sign in / sign up | `redirectIfSignedIn` guard |
+| `/auth/callback` | Sign-in callback | where the server returns the browser after Google; unguarded |
 
 The header and footer live in the app shell (`app.html`), around `<router-outlet>`.
 
@@ -162,12 +164,13 @@ App (shell)                 layout-* class, zoom and frame size from Viewport
 │  │     └─ TrackRow ×8     M/S · name or VoicePicker · volume Knob · StepPad ×16
 │  ├─ BeatsPage (/beats)
 │  │  └─ BeatRow ×n         preview · title/meta · pattern picture · Load · Rename · Delete
-│  └─ AuthPage (/auth)
+│  ├─ AuthPage (/auth)
+│  └─ AuthCallback (/auth/callback)
 └─ AppFooter
 ```
 
 **Two kinds of component.** The panels and pages (`ControlPanel`, `PresetsRow`, `Grid`,
-`SaveControl`, `BeatsPage`, `UserMenu`, `AuthPage`) inject stores, read their signals
+`SaveControl`, `BeatsPage`, `UserMenu`, `AuthPage`, `AuthCallback`) inject stores, read their signals
 and call their methods. The pieces inside them (`TrackRow`, `StepPad`, `VoicePicker`,
 `Knob`, `BeatRow`) are presentational: inputs in, outputs out, no stores. Nothing relays
 an output upward just to call a store.

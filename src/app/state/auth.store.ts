@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AccessTokenHolder } from '../api/access-token';
 import { ApiClient } from '../api/api.client';
+import { GOOGLE_SIGN_IN_ENABLED } from '../api/api.config';
 import { Account, AuthResponse, Credentials } from '../api/api.types';
 import { ApiError } from '../api/api.errors';
 import { messageFor } from './error-message';
@@ -37,6 +38,9 @@ export class AuthStore {
 
   readonly isSignedIn = computed(() => this._status() === 'signed-in');
   readonly isRestoring = computed(() => this._status() === 'restoring');
+
+  /** Whether "Continue with Google" is offered. Fixed for the life of the build. */
+  readonly googleSignInEnabled = inject(GOOGLE_SIGN_IN_ENABLED);
 
   constructor() {
     // The interceptor drops the token when a refresh fails, but it cannot reach
@@ -82,6 +86,34 @@ export class AuthStore {
 
   async signIn(credentials: Credentials): Promise<boolean> {
     return this.attempt(() => firstValueFrom(this.api.signIn(credentials)));
+  }
+
+  /**
+   * Leaves the app for Google. The page unloads, so nothing comes back here: the
+   * server returns the browser to /auth/callback, where completeGoogleSignIn()
+   * picks the session up.
+   */
+  continueWithGoogle(): void {
+    if (!this.googleSignInEnabled) return;
+
+    this._error.set(null);
+    this.api.startGoogleSignIn();
+  }
+
+  /**
+   * Finishes a Google sign-in the server reported as successful. The server put
+   * no token in the URL, only the refresh cookie, so the session is collected
+   * exactly the way a reload collects one: through restore().
+   *
+   * That is also what keeps this from racing the root component, which starts
+   * restore() at boot on this very page load. restore() is memoised, so this
+   * awaits the same request instead of sending a second refresh — and a second
+   * one would rotate the cookie out from under the first.
+   */
+  async completeGoogleSignIn(): Promise<boolean> {
+    await this.restore();
+
+    return this.isSignedIn();
   }
 
   async signOut(): Promise<void> {

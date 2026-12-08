@@ -1,7 +1,8 @@
 # Beat It — Domain Glossary
 
 > Document 2 of 7. The single source of truth for naming.
-> Status: **Locked** (skim and veto any term you dislike). Last updated 2026-12-01
+> Status: **Locked** (skim and veto any term you dislike). Last updated 2026-12-08
+> (Google sign-in and the sign-in callback). Before that 2026-12-01
 > (Beat It redesign: added the mixer terms, retired the Kit panel, Library and
 > Visualizer terms — see `07-beat-it-design-handoff.md`).
 
@@ -59,6 +60,8 @@ account side; the server (`sequencer-server`) uses the same names for its entiti
 | **Profile** | The public-facing details of an account: username, display name, bio, avatar. One per account, created with it. | account, user info, settings |
 | **Session** | A signed-in browser. Survives reload via the refresh cookie; ends at sign-out. | login, token (alone), auth |
 | **Sign in** / **Sign up** / **Sign out** | Entering an existing account / creating one / ending the session. | log in, register, join, logout |
+| **Google sign-in** | Signing in through a Google account instead of a password — which signs up a new address. Started by the "Continue with Google" button; shown only when `environment.googleSignIn` is on. | Google login, social login, OAuth (in UI copy) |
+| **Sign-in callback** | The `/auth/callback` page the server returns the browser to after Google. It completes the session through the usual refresh, or says why the server refused. | redirect page, landing page, OAuth page |
 | **Access token** | The short-lived (15 min) bearer token sent with API calls. Held in memory only. | JWT (in UI), auth token, key |
 | **User menu** | The menu behind the user button at the right of the header: Sign in when signed out; display name, Your beats and Sign out when signed in. Replaces the session button. | account menu, profile menu, avatar menu |
 | **Beat** | A **pattern** saved under a title and owned by an account. The pattern is the data; the beat is the saved, named thing. | song, project, track (a track is one instrument row) |

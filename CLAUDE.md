@@ -243,8 +243,14 @@ Note: v1 **uses** in-browser synthesis (Tone.js) as its sound source — decided
 **No longer out of scope:** accounts/backend, and multiple patterns — a saved **beat** is
 a titled pattern, and a person can have many. Decided 2026-08-22.
 
-Still deliberately absent on the auth side: social/Google sign-in (needs a Google Cloud
-project and an account-linking design), password reset, and email verification.
+**Google sign-in** (added 2026-12-08): "Continue with Google" on the auth page and the
+`/auth/callback` page that finishes it, behind `environment.googleSignIn` — off in
+production until the server has Google credentials, since without them `/auth/google`
+404s. The account-linking rules live on the server (`sequencer-server` PR #38).
+
+Still deliberately absent on the client side of auth: password reset, and email
+verification (the server mails a confirmation link; Pulse neither shows whether an
+account is confirmed nor offers a resend).
 
 ## Doc map
 
